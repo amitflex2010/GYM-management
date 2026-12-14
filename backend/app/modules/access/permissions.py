@@ -28,6 +28,10 @@ class Permission(StrEnum):
     MEMBER_MANAGE = "member:manage"  # register, edit, activate, deactivate, documents
     MEMBER_ADMIN = "member:admin"  # suspend, archive, restore, delete documents
 
+    PLAN_MANAGE = "plan:manage"  # membership plans (gym-wide)
+    SUBSCRIPTION_MANAGE = "subscription:manage"  # sell, renew, change plan, freeze
+    SUBSCRIPTION_ADMIN = "subscription:admin"  # cancel, suspend, extend, price, backdate
+
 
 _BASIC = frozenset({Permission.TENANT_READ, Permission.BRANCH_READ})
 
@@ -42,8 +46,12 @@ ROLE_PERMISSIONS: dict[Role, frozenset[Permission]] = {
         Permission.MEMBER_READ,
         Permission.MEMBER_MANAGE,
         Permission.MEMBER_ADMIN,
+        Permission.PLAN_MANAGE,
+        Permission.SUBSCRIPTION_MANAGE,
+        Permission.SUBSCRIPTION_ADMIN,
     },
-    Role.RECEPTIONIST: _BASIC | {Permission.MEMBER_READ, Permission.MEMBER_MANAGE},
+    Role.RECEPTIONIST: _BASIC
+    | {Permission.MEMBER_READ, Permission.MEMBER_MANAGE, Permission.SUBSCRIPTION_MANAGE},
     Role.TRAINER: _BASIC,
     Role.MEMBER: _BASIC,
 }

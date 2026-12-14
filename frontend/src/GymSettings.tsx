@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { send } from "./api";
+import { Plans } from "./Plans";
 import { Section, submit, useAction, useResource, type Can } from "./ui";
 
 interface Branch {
@@ -68,6 +69,7 @@ export function GymSettings({ gymId, can }: { gymId: string; can: Can }) {
   return (
     <div>
       {gymWide && <Profile base={base} editable={can.has("tenant:update")} />}
+      {can.has("plan:manage") && gymWide && <Plans base={base} branches={branches.data ?? []} />}
       <Branches
         base={base}
         branches={branches.data ?? []}

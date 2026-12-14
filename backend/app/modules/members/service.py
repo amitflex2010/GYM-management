@@ -25,6 +25,7 @@ from app.modules.members.models import (
     MemberPhoto,
     MemberStatus,
 )
+from app.modules.memberships.models import Subscription
 from app.modules.tenants import service as tenants
 from app.modules.tenants.models import BranchStatus, Tenant
 
@@ -69,7 +70,7 @@ def normalize_phone(raw: str, country_code: str | None) -> str:
     return cleaned
 
 
-def _today(tenant: Tenant) -> dt.date:
+def today(tenant: Tenant) -> dt.date:
     return dt.datetime.now(ZoneInfo(tenant.timezone)).date()
 
 
@@ -94,7 +95,7 @@ def get_member(
     return member
 
 
-def _record(session: Session, member: Member, actor: Actor, event: str, **details) -> None:
+def record(session: Session, member: Member, actor: Actor, event: str, **details) -> None:
     session.add(
         MemberEvent(
             tenant_id=member.tenant_id,
@@ -182,7 +183,7 @@ def _clean(tenant: Tenant, values: dict) -> dict:
     if values.get("email"):
         values["email"] = values["email"].lower()
     born = values.get("date_of_birth")
-    if born and not dt.date(1900, 1, 1) <= born <= _today(tenant):
+    if born and not dt.date(1900, 1, 1) <= born <= today(tenant):
         raise AppError("The date of birth is not plausible.", code="invalid_date_of_birth")
     return values
 
@@ -206,11 +207,11 @@ def register(
     last = session.scalar(
         select(func.max(Member.member_number)).where(Member.tenant_id == tenant_id)
     )
-    values["joined_on"] = values.get("joined_on") or _today(tenant)
+    values["joined_on"] = values.get("joined_on") or today(tenant)
     member = Member(tenant_id=tenant_id, member_number=(last or 0) + 1, **values)
     session.add(member)
     session.flush()
-    _record(session, member, actor, "registered", to_status=member.status)
+    record(session, member, actor, "registered", to_status=member.status)
     session.commit()
     return member
 
@@ -235,7 +236,7 @@ def update_member(
     if changed:
         for name, new in changed.items():
             setattr(member, name, new)
-        _record(session, member, actor, "updated", changed_fields=sorted(changed))
+        record(session, member, actor, "updated", changed_fields=sorted(changed))
     session.commit()
     return member
 
@@ -251,7 +252,7 @@ def change_status(
     *,
     may_restrict: bool,
 ) -> Member:
-    tenants.get_tenant(session, tenant_id, lock=True)
+    tenant = tenants.get_tenant(session, tenant_id, lock=True)
     member = get_member(session, tenant_id, member_id, scope, lock=True)
     current = MemberStatus(member.status)
     if target not in TRANSITIONS[current]:
@@ -262,8 +263,10 @@ def change_status(
         raise ForbiddenError("Only an owner or admin can suspend or archive members.")
     if target == MemberStatus.SUSPENDED and not reason:
         raise AppError("Give a reason for the suspension.", code="reason_required")
+    if target == MemberStatus.ARCHIVED and _has_open_subscription(session, member, tenant):
+        raise ConflictError("Cancel the membership first.", code="membership_open")
     member.status = target
-    _record(
+    record(
         session,
         member,
         actor,
@@ -274,6 +277,17 @@ def change_status(
     )
     session.commit()
     return member
+
+
+def _has_open_subscription(session: Session, member: Member, tenant: Tenant) -> bool:
+    """A running or queued membership."""
+    query = select(Subscription.id).where(
+        Subscription.tenant_id == member.tenant_id,
+        Subscription.member_id == member.id,
+        Subscription.ended_as.is_(None),
+        Subscription.end_date >= today(tenant),
+    )
+    return session.scalar(query.limit(1)) is not None
 
 
 # --- search and history ------------------------------------------------------------------
@@ -337,7 +351,7 @@ def search(
 def history(
     session: Session, member: Member, page: int, page_size: int
 ) -> tuple[list[MemberEvent], int]:
-    """Membership and visit entries join this view in Sprints 5 and 7."""
+    """Includes membership changes. Visits join this view in Sprint 7."""
     where = (MemberEvent.tenant_id == member.tenant_id, MemberEvent.member_id == member.id)
     total = session.scalar(select(func.count()).select_from(MemberEvent).where(*where))
     items = session.scalars(
@@ -371,7 +385,7 @@ def save_photo(session: Session, member: Member, actor: Actor, data: bytes) -> N
     )
     photo.content_type, photo.data = content_type, data
     session.add(photo)
-    _record(session, member, actor, "photo_updated")
+    record(session, member, actor, "photo_updated")
     session.commit()
 
 
@@ -387,7 +401,7 @@ def delete_photo(session: Session, member: Member, actor: Actor) -> None:
     photo = session.get(MemberPhoto, member.id)
     if photo:
         session.delete(photo)
-        _record(session, member, actor, "photo_removed")
+        record(session, member, actor, "photo_removed")
         session.commit()
 
 
@@ -454,7 +468,7 @@ def add_document(
         data=data,
     )
     session.add(document)
-    _record(session, member, actor, "document_added")
+    record(session, member, actor, "document_added")
     session.commit()
     return document
 
@@ -462,5 +476,5 @@ def add_document(
 def delete_document(session: Session, member: Member, actor: Actor, document_id: uuid.UUID) -> None:
     _lock_editable(session, member)
     session.delete(get_document(session, member, document_id))
-    _record(session, member, actor, "document_removed")
+    record(session, member, actor, "document_removed")
     session.commit()

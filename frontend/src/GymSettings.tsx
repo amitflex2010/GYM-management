@@ -1,5 +1,6 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { send } from "./api";
+import { TaxSettings } from "./Billing";
 import { Plans } from "./Plans";
 import { Section, submit, useAction, useResource, type Can } from "./ui";
 
@@ -70,6 +71,7 @@ export function GymSettings({ gymId, can }: { gymId: string; can: Can }) {
     <div>
       {gymWide && <Profile base={base} editable={can.has("tenant:update")} />}
       {can.has("plan:manage") && gymWide && <Plans base={base} branches={branches.data ?? []} />}
+      {can.has("billing:admin") && gymWide && <TaxSettings base={base} />}
       <Branches
         base={base}
         branches={branches.data ?? []}
@@ -191,9 +193,12 @@ function Branches(props: {
 function Hours({ scope, isBranch }: { scope: string; isBranch: boolean }) {
   const path = `${scope}/opening-hours`;
   const { data, error, reload } = useResource<{ follows_gym: boolean; intervals: Interval[] }>(path);
-  const [rows, setRows] = useState<Interval[]>([]);
+  // Edits belong to the loaded data they started from; a fresh load replaces them. (Copying the
+  // data into state afterwards could wipe a row added in between.)
+  const [draft, setDraft] = useState<{ from: unknown; rows: Interval[] }>();
+  const rows = draft && draft.from === data ? draft.rows : (data?.intervals ?? []);
+  const setRows = (next: Interval[]) => setDraft({ from: data, rows: next });
   const { run, note } = useAction();
-  useEffect(() => setRows(data?.intervals ?? []), [data]);
 
   const edit = (index: number, change: Partial<Interval>) =>
     setRows(rows.map((row, i) => (i === index ? { ...row, ...change } : row)));

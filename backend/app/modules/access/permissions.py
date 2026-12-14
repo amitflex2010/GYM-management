@@ -32,6 +32,10 @@ class Permission(StrEnum):
     SUBSCRIPTION_MANAGE = "subscription:manage"  # sell, renew, change plan, freeze
     SUBSCRIPTION_ADMIN = "subscription:admin"  # cancel, suspend, extend, price, backdate
 
+    BILLING_READ = "billing:read"  # invoices, payments, dues
+    BILLING_RECORD = "billing:record"  # take payments, raise invoices
+    BILLING_ADMIN = "billing:admin"  # void, credit, refund, discount, tax, reports
+
 
 _BASIC = frozenset({Permission.TENANT_READ, Permission.BRANCH_READ})
 
@@ -49,9 +53,13 @@ ROLE_PERMISSIONS: dict[Role, frozenset[Permission]] = {
         Permission.PLAN_MANAGE,
         Permission.SUBSCRIPTION_MANAGE,
         Permission.SUBSCRIPTION_ADMIN,
+        Permission.BILLING_READ,
+        Permission.BILLING_RECORD,
+        Permission.BILLING_ADMIN,
     },
     Role.RECEPTIONIST: _BASIC
-    | {Permission.MEMBER_READ, Permission.MEMBER_MANAGE, Permission.SUBSCRIPTION_MANAGE},
+    | {Permission.MEMBER_READ, Permission.MEMBER_MANAGE, Permission.SUBSCRIPTION_MANAGE}
+    | {Permission.BILLING_READ, Permission.BILLING_RECORD},
     Role.TRAINER: _BASIC,
     Role.MEMBER: _BASIC,
 }

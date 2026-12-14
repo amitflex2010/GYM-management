@@ -2,7 +2,8 @@
 
 Multi-tenant gym management SaaS. The plan is in
 [GymFlow_End_to_End_Sprint_Roadmap.md](GymFlow_End_to_End_Sprint_Roadmap.md).
-Current state: **Sprint 5 (membership plans and subscriptions)**. No payments or invoices yet.
+Current state: **Sprint 6 (payments, billing and invoices)**. Payments are recorded by hand; no
+payment gateway, attendance or emails yet.
 
 ## Requirements
 
@@ -54,7 +55,8 @@ Then sign in with that account at http://localhost:5173 and choose **Manage gyms
 The owner can now sign in at http://localhost:5173 and use **Settings** for the gym profile,
 branches, opening hours, holidays, check-in rules and lists, and **Members** to register and
 manage members (add a branch first). Create membership plans in **Settings**, then add them on a
-member's page.
+member's page. Each sale raises an invoice; record payments on the same page. Set tax under
+**Settings** before the first sale.
 
 ## Everyday commands
 
@@ -89,7 +91,7 @@ Frontend: run `npm install <package>` in `frontend/`, then `docker compose up --
 backend/
   app/core/       config, logging, errors, responses, middleware
   app/db/         model conventions, session, model registry
-  app/modules/    business modules: tenants, identity, access, configuration, members, memberships
+  app/modules/    business modules: tenants, identity, access, configuration, members, memberships, billing
   app/api/        health probes and /api/v1 routers
   migrations/     Alembic
   tests/

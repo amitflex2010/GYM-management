@@ -40,7 +40,9 @@ users 1 --- * account_tokens
 branches 1 --- * members (home branch)
 members 1 --- * member_events, member_documents; 1 --- 0..1 member_photos
 membership_plans 1 --- * subscriptions * --- 1 members
-subscriptions 1 --- * subscription_freezes
+subscriptions 1 --- * subscription_freezes; 1 --- 0..1 live invoice
+invoices 1 --- * invoice_lines, credit_notes; payments 1 --- * refunds
+payments * --- * invoices (through allocations)
 ```
 
 `tenants 1 --- *` opening_hours, holidays, operating_policies and lookup_values; each row with a
@@ -91,6 +93,9 @@ on every request. A gym or branch you may not see answers 404.
 | Define membership plans | all | all | no | no |
 | Sell, renew, change plan, freeze | all | all | own branch | receptionist: own branch |
 | Cancel, suspend, extend, change price, backdate | all | all | own branch | no |
+| See invoices and dues, take payments, raise charges | all | all | own branch | receptionist: own branch |
+| Void, credit, refund, discount, financial reports | all | all | own branch | no |
+| Tax settings | all | all | no | no |
 
 Trainers and the member role have no access to member records yet; trainers get access to
 assigned members in Sprint 8.
@@ -179,6 +184,25 @@ gym.) A subscription copies the plan's terms, so editing or retiring a plan neve
 * **Renewal lists** (ending soon; ended and not renewed) are computed on request. Sending
   reminders needs a daily job, which comes with notifications (Sprint 11).
 
+## Billing
+
+See [ADR 6](adr/0006-append-only-billing.md) for why records are only ever added.
+
+* **Invoices** are raised automatically when a membership is sold, renewed or changed, and by
+  hand for other charges. They snapshot the seller, tax and lines. Numbers (`INV-000001`) count up
+  per gym; receipts (`RCP-`) and credit notes (`CN-`) likewise.
+* **Tax** is one rate per gym, either included in prices or added on top. A change affects new
+  invoices only.
+* **Status:** due, partially paid, paid, credited or void, all calculated.
+* **Payments** pay the invoice named, then the oldest dues. Anything left is the member's credit,
+  applied to the next invoice automatically. A reference may be used once per payment method.
+* **Corrections:** *void* an invoice raised by mistake (money paid on it returns to credit); a
+  *credit note* reduces what is owed; a *refund* returns money, using unused credit first.
+* **Memberships:** cancelling one that has not started voids its invoice. Cancelling or changing
+  a running one does not; give a credit note if something should be written off.
+* **Reports** cover a period of up to a year: collected, refunded, invoiced, credited, by method,
+  plus what is outstanding now. Dues are listed by member.
+
 ## Conventions for status and lookup values
 
 * A **status** drives behaviour, so it is a fixed enum in code with a CHECK constraint.
@@ -194,6 +218,10 @@ gym.) A subscription copies the plan's terms, so editing or retiring a plan neve
 * No multi-factor authentication. Member changes are stored in history; other security events
   are only logged.
 * Family members cannot share a phone number.
+* Invoices have not been checked against any country's tax invoice rules, and there is no
+  printable or emailed copy.
+* One tax rate per gym. No pro-rata credit is worked out when a plan changes.
+* Memberships sold before Sprint 6 have no invoice until someone creates one.
 * Plan prices have two decimals. Changing the gym's currency re-labels plan prices without
   converting them; sold subscriptions keep their currency.
 * A phone registered before the gym's country was set may not match its international form.

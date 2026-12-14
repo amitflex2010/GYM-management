@@ -33,6 +33,7 @@ class NewTokenOut(TokenOut):
 class ToolCallOut(BaseModel):
     occurred_at: dt.datetime
     actor_name: str
+    assistant: bool
     tool: str
     outcome: str
     error_code: str | None

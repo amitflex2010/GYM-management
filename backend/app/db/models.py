@@ -2,6 +2,7 @@
 
 from app.modules.access.models import RoleAssignment, TenantMembership
 from app.modules.agents.models import AccessToken, PendingAction, ToolCall
+from app.modules.assistant.models import Conversation, ConversationMessage
 from app.modules.attendance.models import Visit
 from app.modules.billing.models import (
     Allocation,
@@ -75,6 +76,8 @@ __all__ = [
     "AccessToken",
     "PendingAction",
     "ToolCall",
+    "Conversation",
+    "ConversationMessage",
     "User",
     "Visit",
     "UserSession",

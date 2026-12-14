@@ -31,7 +31,7 @@ CONFIRM_WITHIN = dt.timedelta(minutes=5)
 
 @dataclass(frozen=True)
 class Caller:
-    token_id: uuid.UUID
+    token_id: uuid.UUID | None  # None: signed in to the web app, using the assistant
     allow_writes: bool
     context: access.TenantContext
 
@@ -151,12 +151,17 @@ def authenticate(session: Session, secret: str) -> Caller | None:
     return Caller(token.id, token.allow_writes, context)
 
 
-def check_rate(session: Session, token_id: uuid.UUID) -> None:
+def check_rate(session: Session, caller: Caller) -> None:
+    source = (
+        ToolCall.token_id == caller.token_id
+        if caller.token_id
+        else ToolCall.token_id.is_(None) & (ToolCall.membership_id == caller.context.membership.id)
+    )
     recent = session.scalar(
         select(func.count())
         .select_from(ToolCall)
         .where(
-            ToolCall.token_id == token_id,
+            source,
             ToolCall.occurred_at > now() - dt.timedelta(minutes=1),
         )
     )
@@ -168,7 +173,8 @@ def record(
     session: Session,
     *,
     tenant_id: uuid.UUID,
-    token_id: uuid.UUID,
+    token_id: uuid.UUID | None,
+    membership_id: uuid.UUID,
     actor_name: str,
     tool: str,
     arguments: dict,
@@ -180,6 +186,7 @@ def record(
         ToolCall(
             tenant_id=tenant_id,
             token_id=token_id,
+            membership_id=membership_id,
             actor_name=actor_name,
             tool=tool,
             arguments=arguments,
@@ -188,7 +195,8 @@ def record(
             occurred_at=current,
         )
     )
-    session.get_one(AccessToken, token_id).last_used_at = current
+    if token_id:
+        session.get_one(AccessToken, token_id).last_used_at = current
     session.commit()
 
 
@@ -197,8 +205,7 @@ def calls(
 ) -> tuple[list[ToolCall], int]:
     where = [ToolCall.tenant_id == context.tenant.id]
     if not sees_all(context):
-        mine = select(AccessToken.id).where(AccessToken.membership_id == context.membership.id)
-        where.append(ToolCall.token_id.in_(mine))
+        where.append(ToolCall.membership_id == context.membership.id)
     total = session.scalar(select(func.count()).select_from(ToolCall).where(*where))
     rows = session.scalars(
         select(ToolCall)
@@ -216,6 +223,7 @@ def propose(session: Session, caller: Caller, tool: str, arguments: dict) -> str
         PendingAction(
             tenant_id=caller.context.tenant.id,
             token_id=caller.token_id,
+            membership_id=caller.context.membership.id,
             code_hash=hash_token(code),
             tool=tool,
             arguments=arguments,
@@ -234,6 +242,7 @@ def confirm(session: Session, caller: Caller, code: str, tool: str, arguments: d
     if (
         found is None
         or found.token_id != caller.token_id
+        or found.membership_id != caller.context.membership.id
         or found.tool != tool
         or found.arguments != arguments
         or found.used_at is not None

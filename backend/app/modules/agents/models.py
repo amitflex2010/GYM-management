@@ -52,12 +52,15 @@ class ToolCall(UUIDPrimaryKeyMixin, Base):
     __tablename__ = "agent_tool_calls"
     __table_args__ = (
         _same_tenant("token_id", "agent_tokens"),
+        _same_tenant("membership_id", "tenant_memberships"),
+        Index("ix_agent_tool_calls_membership_id_occurred_at", "membership_id", "occurred_at"),
         Index("ix_agent_tool_calls_tenant_id_occurred_at", "tenant_id", "occurred_at"),
         Index("ix_agent_tool_calls_token_id_occurred_at", "token_id", "occurred_at"),
     )
 
     tenant_id: Mapped[uuid.UUID]
-    token_id: Mapped[uuid.UUID]
+    token_id: Mapped[uuid.UUID | None]  # None: the in-app assistant
+    membership_id: Mapped[uuid.UUID]
     actor_name: Mapped[str] = mapped_column(String(200))
     tool: Mapped[str] = mapped_column(String(60))
     arguments: Mapped[dict] = mapped_column(JSONB)
@@ -72,12 +75,14 @@ class PendingAction(UUIDPrimaryKeyMixin, Base):
     __tablename__ = "agent_pending_actions"
     __table_args__ = (
         _same_tenant("token_id", "agent_tokens"),
+        _same_tenant("membership_id", "tenant_memberships"),
         UniqueConstraint("code_hash"),
         Index("ix_agent_pending_actions_token_id", "token_id"),
     )
 
     tenant_id: Mapped[uuid.UUID]
-    token_id: Mapped[uuid.UUID]
+    token_id: Mapped[uuid.UUID | None]
+    membership_id: Mapped[uuid.UUID]
     code_hash: Mapped[str] = mapped_column(String(64))
     tool: Mapped[str] = mapped_column(String(60))
     arguments: Mapped[dict] = mapped_column(JSONB)

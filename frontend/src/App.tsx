@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { api, fetchServiceStatus, type Me, type ServiceStatus } from "./api";
 import { GymSettings } from "./GymSettings";
 import { Members } from "./Members";
+import { PlatformAdmin } from "./PlatformAdmin";
 
 const MESSAGES: Record<ServiceStatus, string> = {
   ready: "API and database are ready.",
@@ -84,6 +85,7 @@ function Account() {
   const [sent, setSent] = useState(false);
   const [forgot, setForgot] = useState(false);
   const [view, setView] = useState<{ gym: string; page: "members" | "settings" }>();
+  const [administering, setAdministering] = useState(false);
 
   useEffect(() => {
     api
@@ -109,6 +111,7 @@ function Account() {
     const signOut = () =>
       api.logout().finally(() => {
         setView(undefined);
+        setAdministering(false);
         setMe(null);
       });
 
@@ -117,7 +120,17 @@ function Account() {
         <p>
           Signed in as {me.full_name} ({me.email}).
         </p>
-        {me.is_platform_admin && <p>Platform administrator.</p>}
+        {me.is_platform_admin && (
+          <p>
+            Platform administrator.{" "}
+            <button onClick={() => setAdministering(!administering)}>
+              {administering ? "Close gym administration" : "Manage gyms"}
+            </button>
+          </p>
+        )}
+        {me.is_platform_admin && administering && (
+          <PlatformAdmin me={me} onChange={() => void api.me().then(setMe)} />
+        )}
         <ul>
           {me.gyms.map((gym) => (
             <li key={gym.tenant.id}>
@@ -207,7 +220,7 @@ function SetPassword(props: { route: string; token: string; onDone: (message: st
     const password = String(data.get("password"));
     if (invite) await api.acceptInvitation(props.token, password || null);
     else await api.confirmReset(props.token, password);
-    props.onDone(invite ? "Invitation accepted. Sign in below." : "Password changed. Sign in below.");
+    props.onDone(invite ? "Invitation accepted." : "Password changed. Sign in below.");
   });
 
   return (

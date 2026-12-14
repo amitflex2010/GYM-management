@@ -88,3 +88,18 @@ test("uses the token from a reset link once and removes it from the address", as
   });
   expect(window.location.hash).toBe("");
 });
+
+test("only platform administrators are offered gym administration", async () => {
+  const me = { email: "a@example.com", full_name: "Ada", is_platform_admin: true, gyms: [] };
+  fakeApi({ "/api/v1/auth/me": [200, { data: me }] });
+  render(<App />);
+
+  expect(await screen.findByRole("button", { name: "Manage gyms" })).toBeTruthy();
+
+  cleanup();
+  fakeApi({ "/api/v1/auth/me": [200, { data: { ...me, is_platform_admin: false } }] });
+  render(<App />);
+
+  await screen.findByText(/Signed in as Ada/);
+  expect(screen.queryByRole("button", { name: "Manage gyms" })).toBeNull();
+});

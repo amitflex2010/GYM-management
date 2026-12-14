@@ -43,13 +43,13 @@ docker compose run --rm backend python -m app.cli create-platform-admin \
   --email you@example.com --name "Your Name"
 ```
 
-Then use the API docs at http://localhost:8010/docs:
+Then sign in with that account at http://localhost:5173 and choose **Manage gyms**:
 
-1. `POST /api/v1/auth/login` with that account.
-2. `POST /api/v1/platform/tenants` to create a gym and invite its owner.
-3. No email is sent yet. Copy the owner's link from `docker compose logs backend`
-   (the line starting `LOCAL ONLY`) and open it to choose a password.
-4. `POST /api/v1/platform/tenants/{id}/activate`.
+1. Create a gym. Your own account is suggested as its owner; change it to invite someone else.
+2. No email is sent yet. Copy the owner's link from `docker compose logs backend`
+   (the line starting `LOCAL ONLY`) and open it. A new account chooses a password there; an
+   existing one leaves it empty.
+3. Back under **Manage gyms**, choose **Activate**.
 
 The owner can now sign in at http://localhost:5173 and use **Settings** for the gym profile,
 branches, opening hours, holidays, check-in rules and lists, and **Members** to register and

@@ -295,6 +295,12 @@ AI assistants reach the gym through an MCP endpoint in the API process, `/mcp`, 
 same services and permission checks as the web app. See [mcp.md](mcp.md) for the tools and
 [ADR 0008](adr/0008-mcp-access.md) for why it works this way.
 
+## Assistant
+
+A LangGraph workflow in the API process asks an OpenAI model which MCP tools to call, runs them
+in-process as the signed-in person, and stops for confirmation before any change. See
+[assistant.md](assistant.md).
+
 ## Conventions for status and lookup values
 
 * A **status** drives behaviour, so it is a fixed enum in code with a CHECK constraint.

@@ -7,6 +7,7 @@ There is no gym argument anywhere: the access token fixes the gym.
 import logging
 from collections.abc import Callable
 from contextlib import AbstractContextManager
+from contextvars import ContextVar
 
 from mcp.server.mcpserver import Context, MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
@@ -22,6 +23,11 @@ from app.modules.agents import service as agents
 logger = logging.getLogger("app.mcp")
 
 SessionFactory = Callable[[], AbstractContextManager[Session]]
+
+# Set only by the in-app assistant around its own in-process calls; never from a request.
+acting: ContextVar[Callable[[Session], agents.Caller | None] | None] = ContextVar(
+    "acting", default=None
+)
 
 INSTRUCTIONS = (
     "Tools for one gym on GymFlow, acting as the staff member who issued the access token. "
@@ -68,18 +74,20 @@ class Runner:
 
     def __call__(self, ctx: Context, tool: str, arguments: dict, work) -> dict:
         with self.sessions() as db:
-            caller = agents.authenticate(db, bearer(ctx.headers))
+            signed_in = acting.get()
+            caller = signed_in(db) if signed_in else agents.authenticate(db, bearer(ctx.headers))
             if caller is None:
                 raise ToolError("not_authenticated: A valid access token is required.")
             # Read now: a rollback below expires the loaded objects.
             who = {
                 "tenant_id": caller.context.tenant.id,
                 "token_id": caller.token_id,
+                "membership_id": caller.context.membership.id,
                 "actor_name": caller.context.membership.full_name,
             }
             outcome, code = "ok", None
             try:
-                agents.check_rate(db, caller.token_id)
+                agents.check_rate(db, caller)
                 result = work(db, caller)
                 if result.get("status") == "confirmation_required":
                     outcome = "preview"

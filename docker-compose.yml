@@ -4,7 +4,7 @@ x-backend: &backend
   build:
     context: ./backend
   image: gymflow-backend:local
-  environment:
+  environment: &backend-env
     GYMFLOW_ENVIRONMENT: ${GYMFLOW_ENVIRONMENT:-local}
     GYMFLOW_LOG_LEVEL: ${GYMFLOW_LOG_LEVEL:-INFO}
     GYMFLOW_FRONTEND_URL: http://localhost:${FRONTEND_HOST_PORT:-5173}
@@ -46,6 +46,11 @@ services:
 
   backend:
     <<: *backend
+    environment:
+      <<: *backend-env
+      # Only the API needs the key; the migration job does not get it.
+      GYMFLOW_OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      GYMFLOW_ASSISTANT_MODEL: ${OPENAI_MODEL:-gpt-5.4-mini}
     command:
       - uvicorn
       - app.main:app

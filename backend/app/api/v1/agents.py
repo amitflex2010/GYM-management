@@ -62,5 +62,15 @@ def revoke_token(token_id: uuid.UUID, context: Staff, db: DbSession):
 def list_calls(context: Staff, db: DbSession, page: PageNumber = 1, page_size: PageSize = 20):
     agents.require_staff(context)
     rows, total = agents.calls(db, context, page, page_size)
-    data = [ToolCallOut.model_validate(r, from_attributes=True) for r in rows]
+    data = [
+        ToolCallOut(
+            occurred_at=r.occurred_at,
+            actor_name=r.actor_name,
+            assistant=r.token_id is None,
+            tool=r.tool,
+            outcome=r.outcome,
+            error_code=r.error_code,
+        )
+        for r in rows
+    ]
     return PageResponse(data=data, meta=PageMeta(page=page, page_size=page_size, total=total))

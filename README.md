@@ -2,7 +2,7 @@
 
 Multi-tenant gym management SaaS. The plan is in
 [GymFlow_End_to_End_Sprint_Roadmap.md](GymFlow_End_to_End_Sprint_Roadmap.md).
-Current state: **Sprint 11 (Gym MCP server)**. Payments and check-ins are recorded by
+Current state: **Sprint 12 (AI assistant)**. Payments and check-ins are recorded by
 staff; no payment gateway, access devices or emails yet.
 
 ## Requirements
@@ -59,7 +59,8 @@ member's page. Each sale raises an invoice; record payments on the same page. Se
 **Settings** before the first sale. **Attendance** checks members in and out. **Staff** invites colleagues, sets
 their hours and shows trainers their members; assign a trainer on the member's page. **Classes** holds the timetable, bookings and
 waitlists. **Workouts** holds the exercise library and plans. **AI access** issues tokens for
-AI assistants ([docs/mcp.md](docs/mcp.md)).
+AI assistants ([docs/mcp.md](docs/mcp.md)). **Assistant** answers questions in the app once
+`OPENAI_API_KEY` is set in `.env` ([docs/assistant.md](docs/assistant.md)).
 
 ## Everyday commands
 
@@ -94,7 +95,7 @@ Frontend: run `npm install <package>` in `frontend/`, then `docker compose up --
 backend/
   app/core/       config, logging, errors, responses, middleware
   app/db/         model conventions, session, model registry
-  app/modules/    business modules: tenants, identity, access, configuration, members, memberships, billing, attendance, staff, classes, workouts, agents
+  app/modules/    business modules: tenants, identity, access, configuration, members, memberships, billing, attendance, staff, classes, workouts, agents, assistant
   app/api/        health probes and /api/v1 routers
   migrations/     Alembic
   tests/

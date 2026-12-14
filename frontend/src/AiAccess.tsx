@@ -15,6 +15,7 @@ interface Token {
 interface Call {
   occurred_at: string;
   actor_name: string;
+  assistant: boolean;
   tool: string;
   outcome: string;
   error_code: string | null;
@@ -120,7 +121,8 @@ function Activity({ base }: { base: string }) {
       <ul>
         {calls.data?.items.map((c, i) => (
           <li key={i}>
-            {when(c.occurred_at)} {c.actor_name}: {c.tool} — {c.outcome}
+            {when(c.occurred_at)} {c.actor_name}
+            {c.assistant && " (assistant)"}: {c.tool} — {c.outcome}
             {c.error_code && ` (${c.error_code})`}
           </li>
         ))}

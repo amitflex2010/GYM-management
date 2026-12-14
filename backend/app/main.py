@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 from starlette.routing import Route
 
 from app.api import health, v1
+from app.assistant.chat import openai_model
 from app.core.config import get_settings
 from app.core.errors import register_error_handlers
 from app.core.logging import configure_logging
@@ -41,6 +42,8 @@ def create_app() -> FastAPI:
     app.include_router(health.router)
     app.include_router(v1.router)
     app.state.session_factory = lambda: Session(get_engine())
+    app.state.mcp_server = mcp_server
+    app.state.chat_model = openai_model
     app.router.routes.append(Route("/mcp", endpoint=mcp_app))
     return app
 

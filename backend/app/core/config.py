@@ -25,6 +25,10 @@ class Settings(BaseSettings):
     frontend_url: str = "http://localhost:5173"
     # Host names the MCP endpoint answers to (guards against DNS rebinding), comma separated.
     mcp_allowed_hosts: str = "localhost:*,127.0.0.1:*"
+    # The assistant is off until a key is given. Its questions and the data its tools read
+    # are sent to OpenAI.
+    openai_api_key: SecretStr = SecretStr("")
+    assistant_model: str = "gpt-5.4-mini"
     session_idle_minutes: int = 120
     session_absolute_hours: int = 12
     invitation_ttl_hours: int = 72

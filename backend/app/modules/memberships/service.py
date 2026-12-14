@@ -13,6 +13,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, aliased
 
 from app.core.errors import AppError, ConflictError, ForbiddenError, NotFoundError
+from app.modules.billing import service as billing
 from app.modules.members import service as members
 from app.modules.members.models import Member, MemberStatus
 from app.modules.memberships import rules
@@ -264,6 +265,7 @@ def subscribe(
     event = "membership_renewed" if existing else "membership_started"
     _record(session, member, actor, event, subscription)
     _activate_member(session, member, actor)
+    billing.invoice_sale(session, tenant, member, actor, subscription)
     session.commit()
     return subscription
 
@@ -298,6 +300,7 @@ def change_plan(
     session.flush()
     _record(session, member, actor, "membership_changed", subscription)
     _activate_member(session, member, actor)
+    billing.invoice_sale(session, tenant, member, actor, subscription)
     session.commit()
     return subscription
 
@@ -395,6 +398,8 @@ def cancel(
     _require(subscription, today, *OPEN)
     subscription.ended_on, subscription.ended_as = today, EndedAs.CANCELLED
     _record(session, member, actor, "membership_cancelled", subscription, reason)
+    if subscription.start_date > today:
+        billing.void_unused_sale(session, tenant, member, actor, subscription)
     session.commit()
     return subscription
 

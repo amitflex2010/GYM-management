@@ -188,7 +188,12 @@ def test_buying_starts_today_and_activates_the_member(receptionist, owner, gym):
     member_url = url.removesuffix("/subscriptions")
     assert receptionist.get(member_url).json()["data"]["status"] == "active"
     events = receptionist.get(f"{member_url}/history").json()["data"]
-    assert {e["event"] for e in events} == {"registered", "membership_started", "status_changed"}
+    assert {e["event"] for e in events} == {
+        "registered",
+        "membership_started",
+        "status_changed",
+        "invoice_issued",
+    }
 
 
 def test_renewal_queues_behind_the_current_membership_and_keeps_history(owner, gym):

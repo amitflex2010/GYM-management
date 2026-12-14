@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { ApiError, send, upload } from "./api";
+import { Dues, MemberBilling, Reports } from "./Billing";
 import { Memberships, Renewals } from "./Memberships";
 import { Section, submit, useAction, useResource, type Can } from "./ui";
 
@@ -68,6 +69,7 @@ export function Members({ gymId, can }: { gymId: string; can: Can }) {
   const [selected, setSelected] = useState("");
   const [adding, setAdding] = useState(false);
   const [renewals, setRenewals] = useState(false);
+  const [money, setMoney] = useState<"dues" | "reports">();
 
   if (selected) {
     return (
@@ -92,12 +94,20 @@ export function Members({ gymId, can }: { gymId: string; can: Can }) {
       />
     );
   }
+  if (money === "dues") {
+    return <Dues base={base} onOpen={setSelected} onBack={() => setMoney(undefined)} />;
+  }
+  if (money === "reports") {
+    return <Reports base={base} onBack={() => setMoney(undefined)} />;
+  }
   if (renewals) {
     return <Renewals base={base} onOpen={setSelected} onBack={() => setRenewals(false)} />;
   }
   return (
     <List
       onRenewals={() => setRenewals(true)}
+      onDues={can.has("billing:read") ? () => setMoney("dues") : undefined}
+      onReports={can.has("billing:admin") ? () => setMoney("reports") : undefined}
       base={base}
       branches={branches.data ?? []}
       onOpen={setSelected}
@@ -112,6 +122,8 @@ function List(props: {
   onOpen: (id: string) => void;
   onAdd?: () => void;
   onRenewals: () => void;
+  onDues?: () => void;
+  onReports?: () => void;
 }) {
   const [filters, setFilters] = useState({ q: "", status: "", branch_id: "", sort: "name" });
   const [page, setPage] = useState(1);
@@ -132,6 +144,8 @@ function List(props: {
     <Section title="Members">
       {props.onAdd && <button onClick={props.onAdd}>Register member</button>}
       <button onClick={props.onRenewals}>Renewals</button>
+      {props.onDues && <button onClick={props.onDues}>Dues</button>}
+      {props.onReports && <button onClick={props.onReports}>Financial report</button>}
       <form onSubmit={search}>
         <label>
           Name, phone, email or number <input name="q" maxLength={100} />
@@ -353,6 +367,15 @@ function Profile(props: {
         can={props.can}
         onChange={() => void changed()}
       />
+      {props.can.has("billing:read") && (
+        <MemberBilling
+          base={props.base}
+          path={path}
+          can={props.can}
+          version={version}
+          onChange={() => void changed()}
+        />
+      )}
       <h3>Profile</h3>
       <form onSubmit={save}>
         <label>

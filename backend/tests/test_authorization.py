@@ -41,6 +41,8 @@ def fill(path: str, **ids) -> str:
         "document_id",
         "plan_id",
         "subscription_id",
+        "invoice_id",
+        "payment_id",
     ):
         path = path.replace(f"{{{name}}}", str(ids.get(name, uuid.uuid4())))
     return path
@@ -54,6 +56,28 @@ def a_body(gym) -> dict[tuple[str, str], dict]:
     return {
         ("POST", "/branches"): {"name": "East", "code": "EAST"},
         ("POST", "/membership-plans"): plan,
+        ("PUT", "/billing/settings"): {
+            "tax_label": "X",
+            "tax_rate": "1",
+            "prices_include_tax": True,
+        },
+        ("POST", "/members/{member_id}/invoices"): {
+            "lines": [{"description": "X", "unit_price": "1"}]
+        },
+        ("POST", "/members/{member_id}/invoices/{invoice_id}/void"): {"reason": "x"},
+        ("POST", "/members/{member_id}/invoices/{invoice_id}/credit"): {
+            "amount": "1",
+            "reason": "x",
+        },
+        ("POST", "/members/{member_id}/payments"): {
+            "amount": "1",
+            "method_id": str(uuid.uuid4()),
+        },
+        ("POST", "/members/{member_id}/payments/{payment_id}/refund"): {
+            "amount": "1",
+            "method_id": str(uuid.uuid4()),
+            "reason": "x",
+        },
         ("PATCH", "/membership-plans/{plan_id}"): {"name": "Y"},
         ("POST", "/members/{member_id}/subscriptions"): {"plan_id": str(uuid.uuid4())},
         ("POST", one + "/change"): {"plan_id": str(uuid.uuid4())},

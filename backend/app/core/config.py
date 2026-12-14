@@ -23,6 +23,8 @@ class Settings(BaseSettings):
 
     # Where the web app is served. Used for account links and the cross-site request check.
     frontend_url: str = "http://localhost:5173"
+    # Host names the MCP endpoint answers to (guards against DNS rebinding), comma separated.
+    mcp_allowed_hosts: str = "localhost:*,127.0.0.1:*"
     session_idle_minutes: int = 120
     session_absolute_hours: int = 12
     invitation_ttl_hours: int = 72

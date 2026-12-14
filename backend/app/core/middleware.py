@@ -44,7 +44,7 @@ class RequestContextMiddleware:
                 status_code = message["status"]
                 headers = MutableHeaders(scope=message)
                 headers[REQUEST_ID_HEADER] = request_id
-                if scope["path"].startswith("/api/"):
+                if scope["path"].startswith(("/api/", "/mcp")):
                     headers["Cache-Control"] = "no-store"
             await send(message)
 

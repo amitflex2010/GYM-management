@@ -4,6 +4,7 @@ from fastapi import APIRouter, Depends
 
 from app.api.deps import reject_cross_site_requests
 from app.api.v1 import (
+    agents,
     attendance,
     auth,
     billing,
@@ -32,5 +33,6 @@ for module in (
     staff,
     classes,
     workouts,
+    agents,
 ):
     router.include_router(module.router)

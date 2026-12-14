@@ -289,6 +289,12 @@ See [ADR 7](adr/0007-check-in-and-devices.md) for the device boundary.
 * Staff record on the member's behalf. Members see and record their own in the member portal
   (Sprint 15).
 
+## AI access (MCP)
+
+AI assistants reach the gym through an MCP endpoint in the API process, `/mcp`, which calls the
+same services and permission checks as the web app. See [mcp.md](mcp.md) for the tools and
+[ADR 0008](adr/0008-mcp-access.md) for why it works this way.
+
 ## Conventions for status and lookup values
 
 * A **status** drives behaviour, so it is a fixed enum in code with a CHECK constraint.

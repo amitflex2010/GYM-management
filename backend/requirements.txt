@@ -2,6 +2,7 @@ alembic==1.20.1
 argon2-cffi==25.1.0
 email-validator==2.4.0
 fastapi==0.168.0
+mcp==2.3.0
 phonenumbers==9.0.45
 psycopg[binary]==3.3.10
 pycountry==26.2.16

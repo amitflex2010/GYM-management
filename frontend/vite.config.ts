@@ -15,6 +15,7 @@ export default defineConfig(({ mode }) => {
       proxy: {
         "/api": { target: apiTarget, changeOrigin: false },
         "/health": { target: apiTarget, changeOrigin: false },
+        "/mcp": { target: apiTarget, changeOrigin: false },
       },
       watch: { usePolling: env.VITE_USE_POLLING === "true" },
     },

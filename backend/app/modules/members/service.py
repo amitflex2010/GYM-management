@@ -351,7 +351,7 @@ def search(
 def history(
     session: Session, member: Member, page: int, page_size: int
 ) -> tuple[list[MemberEvent], int]:
-    """Includes membership changes. Visits join this view in Sprint 7."""
+    """Includes membership changes. Visits are listed separately, by the attendance module."""
     where = (MemberEvent.tenant_id == member.tenant_id, MemberEvent.member_id == member.id)
     total = session.scalar(select(func.count()).select_from(MemberEvent).where(*where))
     items = session.scalars(

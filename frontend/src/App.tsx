@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { api, fetchServiceStatus, type Me, type ServiceStatus } from "./api";
+import { Attendance } from "./Attendance";
 import { GymSettings } from "./GymSettings";
 import { Members } from "./Members";
 import { PlatformAdmin } from "./PlatformAdmin";
@@ -84,7 +85,7 @@ function Account() {
   const [loading, setLoading] = useState(true);
   const [sent, setSent] = useState(false);
   const [forgot, setForgot] = useState(false);
-  const [view, setView] = useState<{ gym: string; page: "members" | "settings" }>();
+  const [view, setView] = useState<{ gym: string; page: "attendance" | "members" | "settings" }>();
   const [administering, setAdministering] = useState(false);
 
   useEffect(() => {
@@ -135,6 +136,11 @@ function Account() {
           {me.gyms.map((gym) => (
             <li key={gym.tenant.id}>
               {gym.tenant.name}: {gym.roles.map((r) => r.role.replace("_", " ")).join(", ")}{" "}
+              {granted(gym).has("attendance:read") && (
+                <button onClick={() => setView({ gym: gym.tenant.id, page: "attendance" })}>
+                  Attendance
+                </button>
+              )}
               {granted(gym).has("member:read") && (
                 <button onClick={() => setView({ gym: gym.tenant.id, page: "members" })}>
                   Members
@@ -154,7 +160,13 @@ function Account() {
             <h2>
               {open.tenant.name} {view.page}
             </h2>
-            {view.page === "members" ? (
+            {view.page === "attendance" ? (
+              <Attendance
+                key={open.tenant.id}
+                gymId={open.tenant.id}
+                can={{ has: (permission) => granted(open).has(permission) }}
+              />
+            ) : view.page === "members" ? (
               <Members
                 key={open.tenant.id}
                 gymId={open.tenant.id}

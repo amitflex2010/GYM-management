@@ -114,6 +114,7 @@ class LookupValue(_TenantScoped, Base):
     __tablename__ = "lookup_values"
     __table_args__ = (
         UniqueConstraint("tenant_id", "category", "code"),
+        UniqueConstraint("tenant_id", "id"),  # target for composite foreign keys
         CheckConstraint(
             "category IN ('payment_method', 'class_category', 'trainer_specialization', "
             "'exercise_category', 'document_type')",

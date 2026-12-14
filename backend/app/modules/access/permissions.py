@@ -24,6 +24,10 @@ class Permission(StrEnum):
     USER_READ = "user:read"
     USER_MANAGE = "user:manage"
 
+    MEMBER_READ = "member:read"
+    MEMBER_MANAGE = "member:manage"  # register, edit, activate, deactivate, documents
+    MEMBER_ADMIN = "member:admin"  # suspend, archive, restore, delete documents
+
 
 _BASIC = frozenset({Permission.TENANT_READ, Permission.BRANCH_READ})
 
@@ -35,8 +39,11 @@ ROLE_PERMISSIONS: dict[Role, frozenset[Permission]] = {
         Permission.USER_MANAGE,
         Permission.BRANCH_CONFIGURE,
         Permission.CONFIG_MANAGE,
+        Permission.MEMBER_READ,
+        Permission.MEMBER_MANAGE,
+        Permission.MEMBER_ADMIN,
     },
-    Role.RECEPTIONIST: _BASIC,
+    Role.RECEPTIONIST: _BASIC | {Permission.MEMBER_READ, Permission.MEMBER_MANAGE},
     Role.TRAINER: _BASIC,
     Role.MEMBER: _BASIC,
 }

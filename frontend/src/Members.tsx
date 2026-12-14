@@ -1,0 +1,520 @@
+import { useState } from "react";
+import { ApiError, send, upload } from "./api";
+import { Section, submit, useAction, useResource, type Can } from "./ui";
+
+interface Branch {
+  id: string;
+  name: string;
+  status: string;
+}
+type Status = "prospect" | "active" | "inactive" | "suspended" | "archived";
+interface Member {
+  id: string;
+  code: string;
+  full_name: string;
+  phone: string;
+  email: string | null;
+  status: Status;
+  home_branch_id: string;
+  joined_on: string;
+  [field: string]: string | null;
+}
+interface Event {
+  event: string;
+  occurred_at: string;
+  actor_name: string;
+  from_status: string | null;
+  to_status: string | null;
+  reason: string | null;
+  changed_fields: string[];
+}
+interface Document {
+  id: string;
+  name: string;
+  size_bytes: number;
+}
+
+const STATUSES: Status[] = ["prospect", "active", "inactive", "suspended", "archived"];
+// Mirrors the server's rules, only to offer sensible buttons; the server decides.
+const NEXT: Record<Status, Status[]> = {
+  prospect: ["active", "inactive", "archived"],
+  active: ["inactive", "suspended"],
+  inactive: ["active", "archived"],
+  suspended: ["active", "inactive"],
+  archived: ["inactive"],
+};
+const FIELDS: [string, string, string?][] = [
+  ["full_name", "Full name"],
+  ["phone", "Phone", "tel"],
+  ["email", "Email", "email"],
+  ["date_of_birth", "Date of birth", "date"],
+  ["address_line1", "Address"],
+  ["city", "City"],
+  ["state", "State"],
+  ["postal_code", "Postal code"],
+  ["emergency_contact_name", "Emergency contact name"],
+  ["emergency_contact_phone", "Emergency contact phone", "tel"],
+  ["emergency_contact_relation", "Emergency contact relation"],
+  ["notes", "Notes"],
+];
+const REQUIRED = ["full_name", "phone"];
+const PAGE_SIZE = 20;
+
+export function Members({ gymId, can }: { gymId: string; can: Can }) {
+  const base = `/tenants/${gymId}`;
+  const branches = useResource<Branch[]>(`${base}/branches`);
+  const [selected, setSelected] = useState("");
+  const [adding, setAdding] = useState(false);
+
+  if (selected) {
+    return (
+      <Profile
+        base={base}
+        id={selected}
+        branches={branches.data ?? []}
+        can={can}
+        onBack={() => setSelected("")}
+      />
+    );
+  }
+  if (adding) {
+    return (
+      <Register
+        base={base}
+        branches={(branches.data ?? []).filter((b) => b.status === "active")}
+        onDone={(id) => {
+          setAdding(false);
+          setSelected(id);
+        }}
+      />
+    );
+  }
+  return (
+    <List
+      base={base}
+      branches={branches.data ?? []}
+      onOpen={setSelected}
+      onAdd={can.has("member:manage") ? () => setAdding(true) : undefined}
+    />
+  );
+}
+
+function List(props: {
+  base: string;
+  branches: Branch[];
+  onOpen: (id: string) => void;
+  onAdd?: () => void;
+}) {
+  const [filters, setFilters] = useState({ q: "", status: "", branch_id: "", sort: "name" });
+  const [page, setPage] = useState(1);
+  const query = new URLSearchParams({ page: String(page), page_size: String(PAGE_SIZE) });
+  for (const [key, value] of Object.entries(filters)) if (value) query.set(key, value);
+  const { data, error } = useResource<{ items: Member[]; total: number }>(
+    `${props.base}/members?${query}`,
+  );
+
+  const change = (key: keyof typeof filters, value: string) => {
+    setFilters({ ...filters, [key]: value });
+    setPage(1);
+  };
+  const search = submit((form) => change("q", String(form.get("q"))));
+  const pages = Math.max(1, Math.ceil((data?.total ?? 0) / PAGE_SIZE));
+
+  return (
+    <Section title="Members">
+      {props.onAdd && <button onClick={props.onAdd}>Register member</button>}
+      <form onSubmit={search}>
+        <label>
+          Name, phone, email or number <input name="q" maxLength={100} />
+        </label>
+        <button>Search</button>
+      </form>
+      <label>
+        Status{" "}
+        <select value={filters.status} onChange={(e) => change("status", e.target.value)}>
+          <option value="">all except archived</option>
+          {STATUSES.map((s) => (
+            <option key={s}>{s}</option>
+          ))}
+        </select>
+      </label>
+      <label>
+        Home branch{" "}
+        <select value={filters.branch_id} onChange={(e) => change("branch_id", e.target.value)}>
+          <option value="">all</option>
+          {props.branches.map((b) => (
+            <option key={b.id} value={b.id}>
+              {b.name}
+            </option>
+          ))}
+        </select>
+      </label>
+      <label>
+        Sort by{" "}
+        <select value={filters.sort} onChange={(e) => change("sort", e.target.value)}>
+          <option value="name">name</option>
+          <option value="number">number</option>
+          <option value="joined">joining date</option>
+        </select>
+      </label>
+      {error && <p role="alert">{error}</p>}
+      {data && <p>{data.total} members</p>}
+      <ul>
+        {data?.items.map((m) => (
+          <li key={m.id}>
+            <button onClick={() => props.onOpen(m.id)}>{m.code}</button> {m.full_name} — {m.phone} (
+            {m.status})
+          </li>
+        ))}
+      </ul>
+      {pages > 1 && (
+        <p>
+          <button disabled={page <= 1} onClick={() => setPage(page - 1)}>
+            Previous
+          </button>
+          Page {page} of {pages}
+          <button disabled={page >= pages} onClick={() => setPage(page + 1)}>
+            Next
+          </button>
+        </p>
+      )}
+    </Section>
+  );
+}
+
+/** Empty fields are sent as null, which clears optional values. */
+function profileValues(form: FormData) {
+  return Object.fromEntries(
+    FIELDS.map(([name]) => [name, String(form.get(name)).trim() || null]),
+  ) as Record<string, unknown>;
+}
+
+function Fields({ values, disabled }: { values?: Member; disabled?: boolean }) {
+  return (
+    <>
+      {FIELDS.map(([name, label, type]) => (
+        <label key={name}>
+          {label}{" "}
+          <input
+            name={name}
+            type={type ?? "text"}
+            defaultValue={values?.[name] ?? ""}
+            required={REQUIRED.includes(name)}
+            disabled={disabled}
+          />
+        </label>
+      ))}
+    </>
+  );
+}
+
+function Register(props: {
+  base: string;
+  branches: Branch[];
+  onDone: (id: string) => void;
+}) {
+  const [error, setError] = useState("");
+  const [duplicate, setDuplicate] = useState<Record<string, unknown> | null>(null);
+
+  async function create(body: Record<string, unknown>) {
+    setError("");
+    setDuplicate(null);
+    try {
+      const member = await send<Member>("POST", `${props.base}/members`, body);
+      props.onDone(member.id);
+    } catch (caught) {
+      setError((caught as Error).message);
+      // A likely duplicate can be overridden; a repeated phone or email cannot.
+      if (caught instanceof ApiError && caught.code === "possible_duplicate") setDuplicate(body);
+    }
+  }
+
+  const save = submit((form) => {
+    void create({
+      ...profileValues(form),
+      home_branch_id: form.get("home_branch_id"),
+      status: form.get("status"),
+    });
+  });
+
+  return (
+    <Section title="Register member">
+      <button onClick={() => props.onDone("")}>Cancel</button>
+      {props.branches.length === 0 && <p>Add an active branch in Settings first.</p>}
+      <form onSubmit={save}>
+        <label>
+          Home branch{" "}
+          <select name="home_branch_id" required>
+            {props.branches.map((b) => (
+              <option key={b.id} value={b.id}>
+                {b.name}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label>
+          Start as{" "}
+          <select name="status" defaultValue="active">
+            <option>active</option>
+            <option>prospect</option>
+          </select>
+        </label>
+        <Fields />
+        <button>Register</button>
+      </form>
+      {error && <p role="alert">{error}</p>}
+      {duplicate && (
+        <button onClick={() => void create({ ...duplicate, confirm_possible_duplicate: true })}>
+          Register anyway
+        </button>
+      )}
+    </Section>
+  );
+}
+
+function Profile(props: {
+  base: string;
+  id: string;
+  branches: Branch[];
+  can: Can;
+  onBack: () => void;
+}) {
+  const path = `${props.base}/members/${props.id}`;
+  const member = useResource<Member>(path);
+  // Bumped after every change, so the history reloads too.
+  const [version, setVersion] = useState(0);
+  const [reason, setReason] = useState("");
+  const { run, note } = useAction();
+  const manage = props.can.has("member:manage");
+  const senior = props.can.has("member:admin");
+  const data = member.data;
+
+  if (!data) return <p>{member.error || "Loading member…"}</p>;
+
+  const changed = async () => {
+    await member.reload();
+    setVersion((v) => v + 1);
+  };
+
+  const save = submit((form) => {
+    const body = { ...profileValues(form), home_branch_id: form.get("home_branch_id") };
+    void run(async () => {
+      await send("PATCH", path, body);
+      await changed();
+    });
+  });
+
+  const offered = NEXT[data.status].filter(
+    (to) => senior || !["suspended", "archived"].some((s) => s === to || s === data.status),
+  );
+  const editable = manage && data.status !== "archived";
+
+  return (
+    <Section title={`${data.code} ${data.full_name}`}>
+      <button onClick={props.onBack}>Back to list</button>
+      <p>
+        Status: <strong>{data.status}</strong>. Joined {data.joined_on}.
+      </p>
+      {manage && offered.length > 0 && (
+        <div>
+          <label>
+            Reason (required to suspend){" "}
+            <input value={reason} maxLength={500} onChange={(e) => setReason(e.target.value)} />
+          </label>
+          {offered.map((to) => (
+            <button
+              key={to}
+              onClick={() =>
+                void run(async () => {
+                  await send("POST", `${path}/status`, { status: to, reason: reason || null });
+                  setReason("");
+                  await changed();
+                })
+              }
+            >
+              Set {to}
+            </button>
+          ))}
+        </div>
+      )}
+      <form onSubmit={save}>
+        <label>
+          Home branch{" "}
+          <select
+            key={props.branches.length}
+            name="home_branch_id"
+            defaultValue={data.home_branch_id}
+            disabled={!editable}
+          >
+            {props.branches.map((b) => (
+              <option key={b.id} value={b.id}>
+                {b.name}
+              </option>
+            ))}
+          </select>
+        </label>
+        <Fields values={data} disabled={!editable} />
+        {editable && <button>Save member</button>}
+      </form>
+      {note}
+      <Photo path={path} editable={editable} onChange={() => setVersion((v) => v + 1)} />
+      {manage && (
+        <Documents
+          base={props.base}
+          path={path}
+          editable={editable}
+          senior={senior}
+          onChange={() => setVersion((v) => v + 1)}
+        />
+      )}
+      <History key={version} path={path} />
+    </Section>
+  );
+}
+
+function Photo(props: { path: string; editable: boolean; onChange: () => void }) {
+  const [stamp, setStamp] = useState(0);
+  const [missing, setMissing] = useState(false);
+  const { run, note } = useAction();
+
+  const after = async (change: Promise<unknown>) => {
+    await change;
+    setStamp((s) => s + 1);
+    setMissing(false);
+    props.onChange();
+  };
+
+  return (
+    <div>
+      <h3>Photo</h3>
+      {missing ? (
+        <p>No photo.</p>
+      ) : (
+        <img
+          alt="Member"
+          width={120}
+          src={`/api/v1${props.path}/photo?v=${stamp}`}
+          onError={() => setMissing(true)}
+        />
+      )}
+      {props.editable && (
+        <>
+          <label>
+            Upload photo (PNG, JPEG or WebP, up to 1 MB){" "}
+            <input
+              type="file"
+              accept="image/png,image/jpeg,image/webp"
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                e.target.value = "";
+                if (file) void run(() => after(upload("PUT", `${props.path}/photo`, file)));
+              }}
+            />
+          </label>
+          {!missing && (
+            <button onClick={() => void run(() => after(send("DELETE", `${props.path}/photo`)))}>
+              Remove photo
+            </button>
+          )}
+        </>
+      )}
+      {note}
+    </div>
+  );
+}
+
+function Documents(props: {
+  base: string;
+  path: string;
+  editable: boolean;
+  senior: boolean;
+  onChange: () => void;
+}) {
+  const documents = useResource<Document[]>(`${props.path}/documents`);
+  const types = useResource<{ id: string; label: string }[]>(
+    `${props.base}/lookups?category=document_type`,
+  );
+  const { run, note } = useAction();
+
+  const after = async (change: Promise<unknown>) => {
+    await change;
+    await documents.reload();
+    props.onChange();
+  };
+
+  const add = submit((form, element) => {
+    const file = form.get("file") as File;
+    const query = new URLSearchParams({
+      document_type_id: String(form.get("type")),
+      name: file.name.slice(-200),
+    });
+    void run(async () => {
+      await after(upload("POST", `${props.path}/documents?${query}`, file));
+      element.reset();
+    });
+  });
+
+  return (
+    <div>
+      <h3>Documents</h3>
+      <ul>
+        {documents.data?.map((d) => (
+          <li key={d.id}>
+            <a href={`/api/v1${props.path}/documents/${d.id}`}>{d.name}</a> (
+            {Math.ceil(d.size_bytes / 1024)} KB){" "}
+            {props.senior && props.editable && (
+              <button
+                onClick={() =>
+                  void run(() => after(send("DELETE", `${props.path}/documents/${d.id}`)))
+                }
+              >
+                Delete
+              </button>
+            )}
+          </li>
+        ))}
+      </ul>
+      {props.editable && (
+        <form onSubmit={add}>
+          <label>
+            Type{" "}
+            <select name="type" required>
+              {types.data?.map((t) => (
+                <option key={t.id} value={t.id}>
+                  {t.label}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            File (PDF or image, up to 5 MB){" "}
+            <input name="file" type="file" required accept="application/pdf,image/*" />
+          </label>
+          <button>Add document</button>
+        </form>
+      )}
+      {note}
+    </div>
+  );
+}
+
+function History({ path }: { path: string }) {
+  const { data } = useResource<{ items: Event[]; total: number }>(`${path}/history`);
+  return (
+    <div>
+      <h3>History</h3>
+      <ul>
+        {data?.items.map((e, i) => (
+          <li key={i}>
+            {new Date(e.occurred_at).toLocaleString()} — {e.event.replaceAll("_", " ")}
+            {e.to_status && `: ${e.from_status ? `${e.from_status} → ` : ""}${e.to_status}`}
+            {e.changed_fields.length > 0 &&
+              ` (${e.changed_fields.join(", ").replaceAll("_", " ")})`}
+            {e.reason && ` — “${e.reason}”`} by {e.actor_name}
+          </li>
+        ))}
+      </ul>
+      {data && data.total > data.items.length && <p>Showing the latest {data.items.length}.</p>}
+    </div>
+  );
+}

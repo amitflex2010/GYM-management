@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useState } from "react";
 import { send } from "./api";
+import { Section, submit, useAction, useResource, type Can } from "./ui";
 
 interface Branch {
   id: string;
@@ -28,10 +29,6 @@ interface Lookup {
 }
 type Values = Record<string, string | number | boolean | null>;
 
-export interface Can {
-  has: (permission: string) => boolean;
-}
-
 const DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
 const PROFILE_FIELDS: [string, string][] = [
   ["name", "Gym name"],
@@ -58,62 +55,6 @@ const CATEGORIES = [
   "document_type",
 ];
 const TIME = "([01][0-9]|2[0-3]):[0-5][0-9]|24:00";
-
-/** Loads a resource; `reload` fetches it again after a change. */
-function useResource<T>(path: string) {
-  const [data, setData] = useState<T | null>(null);
-  const [error, setError] = useState("");
-
-  const reload = useCallback(async () => {
-    try {
-      setData(await send<T>("GET", path));
-      setError("");
-    } catch (caught) {
-      setError((caught as Error).message);
-    }
-  }, [path]);
-
-  useEffect(() => {
-    setData(null);
-    void reload();
-  }, [reload]);
-
-  return { data, error, reload };
-}
-
-/** Runs a change and reports how it went. */
-function useAction() {
-  const [message, setMessage] = useState("");
-
-  async function run(change: () => Promise<unknown>, done = "Saved.") {
-    setMessage("");
-    try {
-      await change();
-      setMessage(done);
-    } catch (caught) {
-      setMessage((caught as Error).message);
-    }
-  }
-
-  const note = message && <p role="alert">{message}</p>;
-  return { run, note };
-}
-
-function submit(handler: (data: FormData, form: HTMLFormElement) => void) {
-  return (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    handler(new FormData(event.currentTarget), event.currentTarget);
-  };
-}
-
-function Section({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <fieldset>
-      <legend>{title}</legend>
-      {children}
-    </fieldset>
-  );
-}
 
 export function GymSettings({ gymId, can }: { gymId: string; can: Can }) {
   const base = `/tenants/${gymId}`;

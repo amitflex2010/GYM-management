@@ -8,7 +8,7 @@ import datetime as dt
 import uuid
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Request, Response
+from fastapi import APIRouter, Depends, Response
 
 from app.api.deps import DbSession, require_gym_wide, require_in_any_branch
 from app.api.v1.config_schemas import (
@@ -33,7 +33,8 @@ from app.api.v1.config_schemas import (
     UpdateLookupIn,
     format_time,
 )
-from app.core.errors import AppError, ForbiddenError, NotFoundError
+from app.core import uploads
+from app.core.errors import ForbiddenError, NotFoundError
 from app.core.responses import DataResponse
 from app.modules.access import service as access
 from app.modules.access.permissions import Permission
@@ -91,18 +92,11 @@ def update_profile(body: ProfileIn, context: EditTenant, db: DbSession):
     return DataResponse(data=ProfileOut.model_validate(tenant))
 
 
-async def _image_body(request: Request) -> bytes:
-    """The raw request body, abandoned as soon as it exceeds the limit."""
-    data = bytearray()
-    async for chunk in request.stream():
-        data.extend(chunk)
-        if len(data) > config.LOGO_MAX_BYTES:
-            raise AppError("The logo must be at most 512 KB.", code="image_too_large")
-    return bytes(data)
+_logo_body = uploads.limited_body(config.LOGO_MAX_BYTES, "image_too_large")
 
 
 @router.put("/logo", status_code=204)
-def put_logo(context: EditTenant, data: Annotated[bytes, Depends(_image_body)], db: DbSession):
+def put_logo(context: EditTenant, data: Annotated[bytes, Depends(_logo_body)], db: DbSession):
     config.save_logo(db, context.tenant.id, data)
     _changed(context, "gym_logo_updated")
 
@@ -113,10 +107,7 @@ def get_logo(context: Read, db: DbSession):
     return Response(
         logo.data,
         media_type=logo.content_type,
-        headers={
-            "X-Content-Type-Options": "nosniff",
-            "Content-Security-Policy": "default-src 'none'",
-        },
+        headers=uploads.SAFE_FILE_HEADERS,
     )
 
 

@@ -9,6 +9,7 @@ from app.modules.configuration.models import (
     TenantLogo,
 )
 from app.modules.identity.models import AccountToken, User, UserSession
+from app.modules.members.models import Member, MemberDocument, MemberEvent, MemberPhoto
 from app.modules.tenants.models import Branch, Tenant
 
 __all__ = [
@@ -16,6 +17,10 @@ __all__ = [
     "Branch",
     "Holiday",
     "LookupValue",
+    "Member",
+    "MemberDocument",
+    "MemberEvent",
+    "MemberPhoto",
     "OpeningHours",
     "OperatingPolicy",
     "TenantLogo",

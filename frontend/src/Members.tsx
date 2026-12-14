@@ -2,6 +2,7 @@ import { useState } from "react";
 import { ApiError, send, upload } from "./api";
 import { MemberVisits } from "./Attendance";
 import { Dues, MemberBilling, Reports } from "./Billing";
+import { MemberBookings } from "./Classes";
 import { Memberships, Renewals } from "./Memberships";
 import { MemberTrainer } from "./Staff";
 import { Section, submit, useAction, useResource, type Can } from "./ui";
@@ -386,6 +387,7 @@ function Profile(props: {
         onChange={() => void changed()}
       />
       {props.can.has("attendance:read") && <MemberVisits path={path} />}
+      {props.can.has("class:read") && <MemberBookings path={path} />}
       <h3>Profile</h3>
       <form onSubmit={save}>
         <label>

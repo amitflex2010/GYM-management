@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { api, fetchServiceStatus, type Me, type ServiceStatus } from "./api";
 import { Attendance } from "./Attendance";
+import { Classes } from "./Classes";
 import { GymSettings } from "./GymSettings";
 import { Members } from "./Members";
 import { Staff } from "./Staff";
@@ -86,7 +87,7 @@ function Account() {
   const [loading, setLoading] = useState(true);
   const [sent, setSent] = useState(false);
   const [forgot, setForgot] = useState(false);
-  const [view, setView] = useState<{ gym: string; page: "attendance" | "members" | "staff" | "settings" }>();
+  const [view, setView] = useState<{ gym: string; page: "attendance" | "classes" | "members" | "staff" | "settings" }>();
   const [administering, setAdministering] = useState(false);
 
   useEffect(() => {
@@ -148,6 +149,11 @@ function Account() {
                   Members
                 </button>
               )}
+              {(granted(gym).has("class:read") || isTrainer(gym)) && (
+                <button onClick={() => setView({ gym: gym.tenant.id, page: "classes" })}>
+                  Classes
+                </button>
+              )}
               {(granted(gym).has("staff:read") || isTrainer(gym)) && (
                 <button onClick={() => setView({ gym: gym.tenant.id, page: "staff" })}>
                   Staff
@@ -172,6 +178,18 @@ function Account() {
                 key={open.tenant.id}
                 gymId={open.tenant.id}
                 can={{ has: (permission) => granted(open).has(permission) }}
+              />
+            ) : view.page === "classes" ? (
+              <Classes
+                key={open.tenant.id}
+                gymId={open.tenant.id}
+                viewer={{
+                  can: { has: (permission) => granted(open).has(permission) },
+                  gymWide: open.roles.some(
+                    (r) => !r.branch_id && r.permissions.includes("class:manage"),
+                  ),
+                  isTrainer: isTrainer(open),
+                }}
               />
             ) : view.page === "staff" ? (
               <Staff

@@ -85,6 +85,7 @@ class MemberEventOut(Output):
     from_status: str | None
     to_status: str | None
     reason: str | None
+    detail: str | None
     changed_fields: list[str]
 
 

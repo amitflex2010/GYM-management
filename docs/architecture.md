@@ -39,6 +39,8 @@ tenant_memberships 1 --- * role_assignments * --- 0..1 branches
 users 1 --- * account_tokens
 branches 1 --- * members (home branch)
 members 1 --- * member_events, member_documents; 1 --- 0..1 member_photos
+membership_plans 1 --- * subscriptions * --- 1 members
+subscriptions 1 --- * subscription_freezes
 ```
 
 `tenants 1 --- *` opening_hours, holidays, operating_policies and lookup_values; each row with a
@@ -86,6 +88,9 @@ on every request. A gym or branch you may not see answers 404.
 | List and manage users | all roles | receptionist, trainer, member | no | no |
 | Register and edit members, documents | all | all | own branch | receptionist: own branch |
 | Suspend, archive, restore members; delete documents | all | all | own branch | no |
+| Define membership plans | all | all | no | no |
+| Sell, renew, change plan, freeze | all | all | own branch | receptionist: own branch |
+| Cancel, suspend, extend, change price, backdate | all | all | own branch | no |
 
 Trainers and the member role have no access to member records yet; trainers get access to
 assigned members in Sprint 8.
@@ -146,6 +151,34 @@ Suspending needs a reason. Entering or leaving `suspended` or `archived` needs a
 * **Files:** photo up to 1 MB (image), up to 20 documents of 5 MB (PDF or image), stored in the
   database. Documents are served as downloads, and only to staff who can manage the member.
 
+## Membership plans and subscriptions
+
+A **plan** is what the gym sells: name, length (days or months), price in the gym's currency,
+benefits, the branches where it is valid (none listed means all) and how many days may be frozen.
+A **subscription** is one sale to one member. ("Membership" in the code means a user's link to a
+gym.) A subscription copies the plan's terms, so editing or retiring a plan never changes it.
+
+* **Dates** are inclusive and in the gym's time zone. One month from 5 March ends 4 April; where
+  the next month is too short it ends on that month's last day.
+* **Status is derived, never stored:** scheduled, active, frozen, suspended, expired, cancelled or
+  changed. Nothing has to run at midnight for it to be correct.
+* **No overlaps.** A member has at most one running subscription on any day, enforced by the
+  database. A renewal starts the day after the current one ends.
+* **Freeze:** the member's pause. The end date and any queued renewal move out by the same days.
+  One pending freeze at a time, within the plan's allowance.
+* **Suspend:** access withheld with a reason; the end date does not move.
+* **Extend:** adds days with a reason, for example after a closure.
+* **Change plan (upgrade or downgrade):** the old period ends and the new one starts today. Credit
+  for unused days is settled with billing (Sprint 6). A queued renewal must be cancelled first.
+* **Cancel:** access stops today. Refunds are settled with billing.
+* **Selling** makes a prospect or inactive member active. Suspended and archived members cannot
+  buy. A member with a running or queued subscription cannot be archived.
+* **May this member train?** `memberships.rules.entitlement` is the single answer: an active
+  member with an active subscription, or one that ended within the branch's grace days. Check-in
+  (Sprint 7) must use it and also check the subscription's branches.
+* **Renewal lists** (ending soon; ended and not renewed) are computed on request. Sending
+  reminders needs a daily job, which comes with notifications (Sprint 11).
+
 ## Conventions for status and lookup values
 
 * A **status** drives behaviour, so it is a fixed enum in code with a CHECK constraint.
@@ -161,6 +194,8 @@ Suspending needs a reason. Entering or leaving `suspended` or `archived` needs a
 * No multi-factor authentication. Member changes are stored in history; other security events
   are only logged.
 * Family members cannot share a phone number.
+* Plan prices have two decimals. Changing the gym's currency re-labels plan prices without
+  converting them; sold subscriptions keep their currency.
 * A phone registered before the gym's country was set may not match its international form.
 * A member visiting another branch is invisible to that branch's staff; check-in (Sprint 7)
   needs a lookup for this.

@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { ApiError, send, upload } from "./api";
+import { Memberships, Renewals } from "./Memberships";
 import { Section, submit, useAction, useResource, type Can } from "./ui";
 
 interface Branch {
@@ -26,6 +27,7 @@ interface Event {
   from_status: string | null;
   to_status: string | null;
   reason: string | null;
+  detail?: string | null;
   changed_fields: string[];
 }
 interface Document {
@@ -65,6 +67,7 @@ export function Members({ gymId, can }: { gymId: string; can: Can }) {
   const branches = useResource<Branch[]>(`${base}/branches`);
   const [selected, setSelected] = useState("");
   const [adding, setAdding] = useState(false);
+  const [renewals, setRenewals] = useState(false);
 
   if (selected) {
     return (
@@ -89,8 +92,12 @@ export function Members({ gymId, can }: { gymId: string; can: Can }) {
       />
     );
   }
+  if (renewals) {
+    return <Renewals base={base} onOpen={setSelected} onBack={() => setRenewals(false)} />;
+  }
   return (
     <List
+      onRenewals={() => setRenewals(true)}
       base={base}
       branches={branches.data ?? []}
       onOpen={setSelected}
@@ -104,6 +111,7 @@ function List(props: {
   branches: Branch[];
   onOpen: (id: string) => void;
   onAdd?: () => void;
+  onRenewals: () => void;
 }) {
   const [filters, setFilters] = useState({ q: "", status: "", branch_id: "", sort: "name" });
   const [page, setPage] = useState(1);
@@ -123,6 +131,7 @@ function List(props: {
   return (
     <Section title="Members">
       {props.onAdd && <button onClick={props.onAdd}>Register member</button>}
+      <button onClick={props.onRenewals}>Renewals</button>
       <form onSubmit={search}>
         <label>
           Name, phone, email or number <input name="q" maxLength={100} />
@@ -337,6 +346,14 @@ function Profile(props: {
           ))}
         </div>
       )}
+      <Memberships
+        base={props.base}
+        path={path}
+        branches={props.branches}
+        can={props.can}
+        onChange={() => void changed()}
+      />
+      <h3>Profile</h3>
       <form onSubmit={save}>
         <label>
           Home branch{" "}
@@ -510,6 +527,7 @@ function History({ path }: { path: string }) {
             {e.to_status && `: ${e.from_status ? `${e.from_status} → ` : ""}${e.to_status}`}
             {e.changed_fields.length > 0 &&
               ` (${e.changed_fields.join(", ").replaceAll("_", " ")})`}
+            {e.detail && ` (${e.detail})`}
             {e.reason && ` — “${e.reason}”`} by {e.actor_name}
           </li>
         ))}

@@ -112,6 +112,7 @@ class MemberEvent(UUIDPrimaryKeyMixin, Base):
     from_status: Mapped[str | None] = mapped_column(String(20))
     to_status: Mapped[str | None] = mapped_column(String(20))
     reason: Mapped[str | None] = mapped_column(String(500))
+    detail: Mapped[str | None] = mapped_column(String(200))  # for example the plan and dates
     changed_fields: Mapped[list[str]] = mapped_column(
         ARRAY(String(40)), server_default=text("'{}'")
     )

@@ -10,11 +10,15 @@ from app.modules.configuration.models import (
 )
 from app.modules.identity.models import AccountToken, User, UserSession
 from app.modules.members.models import Member, MemberDocument, MemberEvent, MemberPhoto
+from app.modules.memberships.models import Freeze, MembershipPlan, Subscription
 from app.modules.tenants.models import Branch, Tenant
 
 __all__ = [
     "AccountToken",
     "Branch",
+    "Freeze",
+    "MembershipPlan",
+    "Subscription",
     "Holiday",
     "LookupValue",
     "Member",

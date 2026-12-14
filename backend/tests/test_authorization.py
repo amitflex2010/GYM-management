@@ -39,6 +39,8 @@ def fill(path: str, **ids) -> str:
         "value_id",
         "member_id",
         "document_id",
+        "plan_id",
+        "subscription_id",
     ):
         path = path.replace(f"{{{name}}}", str(ids.get(name, uuid.uuid4())))
     return path
@@ -47,8 +49,18 @@ def fill(path: str, **ids) -> str:
 def a_body(gym) -> dict[tuple[str, str], dict]:
     """Valid bodies for the writes inside a gym, so a refusal is not just a validation error."""
     roles = [{"role": "receptionist"}]
+    plan = {"name": "X", "duration_value": 1, "duration_unit": "days", "price": "1"}
+    one = "/members/{member_id}/subscriptions/{subscription_id}"
     return {
         ("POST", "/branches"): {"name": "East", "code": "EAST"},
+        ("POST", "/membership-plans"): plan,
+        ("PATCH", "/membership-plans/{plan_id}"): {"name": "Y"},
+        ("POST", "/members/{member_id}/subscriptions"): {"plan_id": str(uuid.uuid4())},
+        ("POST", one + "/change"): {"plan_id": str(uuid.uuid4())},
+        ("POST", one + "/freeze"): {"start_date": "2027-01-01", "end_date": "2027-01-02"},
+        ("POST", one + "/extend"): {"days": 1, "reason": "x"},
+        ("POST", one + "/cancel"): {"reason": "x"},
+        ("POST", one + "/suspend"): {"reason": "x"},
         ("POST", "/members"): {
             "full_name": "X",
             "phone": "+919876500000",

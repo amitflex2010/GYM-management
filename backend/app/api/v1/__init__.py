@@ -1,8 +1,10 @@
 """Version 1 of the REST API. Module routers are included here."""
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Depends
 
-from app.api.v1 import meta
+from app.api.deps import reject_cross_site_requests
+from app.api.v1 import auth, gyms, meta, platform
 
-router = APIRouter(prefix="/api/v1")
-router.include_router(meta.router)
+router = APIRouter(prefix="/api/v1", dependencies=[Depends(reject_cross_site_requests)])
+for module in (meta, auth, platform, gyms):
+    router.include_router(module.router)

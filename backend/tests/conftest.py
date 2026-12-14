@@ -4,24 +4,18 @@ The test database is dropped and rebuilt through the Alembic migrations on every
 so the migrations themselves are under test.
 """
 
-import os
 from pathlib import Path
 
-# Must happen before the application reads its settings.
-_base_name = os.environ.get("GYMFLOW_DB_NAME", "gymflow")
-os.environ["GYMFLOW_DB_NAME"] = _base_name.removesuffix("_test") + "_test"
-os.environ["GYMFLOW_ENVIRONMENT"] = "test"
+import pytest
+from alembic import command
+from alembic.config import Config
+from fastapi.testclient import TestClient
+from sqlalchemy import create_engine, text
+from sqlalchemy.orm import Session
 
-import pytest  # noqa: E402
-from alembic import command  # noqa: E402
-from alembic.config import Config  # noqa: E402
-from fastapi.testclient import TestClient  # noqa: E402
-from sqlalchemy import create_engine, text  # noqa: E402
-from sqlalchemy.orm import Session  # noqa: E402
-
-from app.core.config import get_settings  # noqa: E402
-from app.db.session import get_engine  # noqa: E402
-from app.main import create_app  # noqa: E402
+from app.core.config import get_settings
+from app.db.session import get_engine
+from app.main import create_app
 
 ALEMBIC_INI = Path(__file__).parents[1] / "alembic.ini"
 

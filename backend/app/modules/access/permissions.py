@@ -1,0 +1,36 @@
+"""Roles and what they allow. Defined in code so changes are reviewed and tested.
+
+Later sprints add the permissions of their own modules here.
+"""
+
+from enum import StrEnum
+
+
+class Role(StrEnum):
+    GYM_OWNER = "gym_owner"
+    GYM_ADMIN = "gym_admin"
+    RECEPTIONIST = "receptionist"
+    TRAINER = "trainer"
+    MEMBER = "member"
+
+
+class Permission(StrEnum):
+    TENANT_READ = "tenant:read"
+    BRANCH_READ = "branch:read"
+    BRANCH_CREATE = "branch:create"
+    USER_READ = "user:read"
+    USER_MANAGE = "user:manage"
+
+
+_BASIC = frozenset({Permission.TENANT_READ, Permission.BRANCH_READ})
+
+ROLE_PERMISSIONS: dict[Role, frozenset[Permission]] = {
+    Role.GYM_OWNER: frozenset(Permission),
+    Role.GYM_ADMIN: _BASIC | {Permission.USER_READ, Permission.USER_MANAGE},
+    Role.RECEPTIONIST: _BASIC,
+    Role.TRAINER: _BASIC,
+    Role.MEMBER: _BASIC,
+}
+
+# Only an owner may grant these roles, or change the account of someone holding one.
+OWNER_MANAGED_ROLES = frozenset({Role.GYM_OWNER, Role.GYM_ADMIN})

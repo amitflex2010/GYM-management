@@ -1,0 +1,211 @@
+"""Tenant isolation, branch boundaries and the role matrix."""
+
+import uuid
+
+import pytest
+from sqlalchemy import func, select
+from sqlalchemy.exc import IntegrityError
+
+from app.modules.access.models import RoleAssignment, TenantMembership
+
+ROLES = ["owner", "admin", "north_admin", "receptionist", "trainer", "member"]
+
+# Every route that needs no session. Anything else must demand one.
+PUBLIC = {
+    "/api/v1/meta",
+    "/api/v1/auth/login",
+    "/api/v1/auth/password-reset/request",
+    "/api/v1/auth/password-reset/confirm",
+    "/api/v1/auth/invitations/accept",
+    "/health/live",
+    "/health/ready",
+}
+
+
+def operations(app):
+    """(method, path template) for every route in the API."""
+    for path, methods in app.openapi()["paths"].items():
+        for method in methods:
+            yield method.upper(), path
+
+
+def fill(path: str, **ids) -> str:
+    for name in ("tenant_id", "branch_id", "user_id"):
+        path = path.replace(f"{{{name}}}", str(ids.get(name, uuid.uuid4())))
+    return path
+
+
+def a_body(gym) -> dict[tuple[str, str], dict]:
+    """Valid bodies for the writes inside a gym, so a refusal is not just a validation error."""
+    roles = [{"role": "receptionist"}]
+    return {
+        ("POST", "/branches"): {"name": "East", "code": "EAST"},
+        ("POST", "/users"): {"email": "x@example.com", "full_name": "X", "roles": roles},
+        ("PUT", "/users/{user_id}/roles"): {"roles": roles},
+    }
+
+
+def gym_operations(app):
+    prefix = "/api/v1/tenants/{tenant_id}"
+    for method, path in operations(app):
+        if path.startswith(prefix):
+            yield method, path, path.removeprefix(prefix)
+
+
+def test_every_non_public_route_requires_a_session(api_app, anonymous):
+    for method, path in operations(api_app):
+        if path in PUBLIC:
+            continue
+        response = anonymous.request(method, fill(path), json={})
+        assert response.status_code == 401, f"{method} {path} -> {response.status_code}"
+
+
+def test_no_gym_route_is_reachable_from_another_gym(api_app, sign_in, db, gym, other_gym):
+    intruder = sign_in(gym.email("owner"))
+    bodies = a_body(other_gym)
+    before = db.scalar(select(func.count()).select_from(TenantMembership))
+    checked = 0
+
+    for method, path, suffix in gym_operations(api_app):
+        url = fill(
+            path,
+            tenant_id=other_gym.tenant.id,
+            branch_id=other_gym.north.id,
+            user_id=other_gym.members["trainer"].id,
+        )
+        response = intruder.request(method, url, json=bodies.get((method, suffix)))
+        assert response.status_code == 404, f"{method} {path} -> {response.status_code}"
+        checked += 1
+
+    assert checked >= 10
+    db.expire_all()
+    assert db.scalar(select(func.count()).select_from(TenantMembership)) == before
+    assert db.get(TenantMembership, other_gym.members["trainer"].id).status == "active"
+
+
+def test_ids_from_another_gym_do_not_work_under_your_own(sign_in, gym, other_gym):
+    owner = sign_in(gym.email("owner"))
+    foreign_user = f"{gym.url}/users/{other_gym.members['trainer'].id}"
+    roles = {"roles": [{"role": "trainer"}]}
+
+    assert owner.get(f"{gym.url}/branches/{other_gym.north.id}").status_code == 404
+    assert owner.get(foreign_user).status_code == 404
+    assert owner.put(f"{foreign_user}/roles", json=roles).status_code == 404
+    assert owner.post(f"{foreign_user}/deactivate").status_code == 404
+
+    foreign_branch = {"role": "trainer", "branch_id": str(other_gym.north.id)}
+    response = owner.post(
+        f"{gym.url}/users",
+        json={"email": "y@example.com", "full_name": "Y", "roles": [foreign_branch]},
+    )
+    assert response.status_code == 404
+    listed = owner.get(f"{gym.url}/users").json()
+    assert listed["meta"]["total"] == 6
+    assert all(u["email"].endswith("iron-house.example.com") for u in listed["data"])
+
+
+def test_database_refuses_a_role_pointing_at_another_gyms_branch(db, gym, other_gym):
+    record = RoleAssignment(
+        tenant_id=gym.tenant.id,
+        membership_id=gym.members["trainer"].id,
+        branch_id=other_gym.north.id,
+        role="trainer",
+    )
+    with pytest.raises(IntegrityError), db.begin_nested():
+        db.add(record)
+        db.flush()
+
+
+@pytest.mark.parametrize("who", ROLES)
+def test_role_matrix(sign_in, gym, who):
+    client = sign_in(gym.email(who))
+    manages_users = who in ("owner", "admin")
+    invitation = {"email": "z@example.com", "full_name": "Z", "roles": [{"role": "member"}]}
+
+    assert client.get(gym.url).status_code == 200
+    assert client.get(f"{gym.url}/users").status_code == (200 if manages_users else 403)
+    assert client.post(f"{gym.url}/users", json=invitation).status_code == (
+        201 if manages_users else 403
+    )
+    assert client.post(f"{gym.url}/branches", json={"name": "E", "code": "E"}).status_code == (
+        201 if who == "owner" else 403
+    )
+
+
+@pytest.mark.parametrize("who", ["north_admin", "receptionist", "trainer", "member"])
+def test_branch_scoped_people_see_only_their_branch(sign_in, gym, who):
+    client = sign_in(gym.email(who))
+
+    codes = [b["code"] for b in client.get(f"{gym.url}/branches").json()["data"]]
+
+    assert codes == ["NORTH"]
+    assert client.get(f"{gym.url}/branches/{gym.north.id}").status_code == 200
+    assert client.get(f"{gym.url}/branches/{gym.south.id}").status_code == 404
+
+
+def test_gym_wide_people_see_every_branch(sign_in, gym):
+    client = sign_in(gym.email("admin"))
+
+    assert len(client.get(f"{gym.url}/branches").json()["data"]) == 2
+
+
+@pytest.mark.parametrize("role", ["gym_owner", "gym_admin"])
+def test_admin_cannot_grant_or_touch_owner_and_admin_roles(sign_in, gym, role):
+    admin = sign_in(gym.email("admin"))
+    roles = {"roles": [{"role": role}]}
+    trainer = f"{gym.url}/users/{gym.members['trainer'].id}"
+    myself = f"{gym.url}/users/{gym.members['admin'].id}"
+    owner = f"{gym.url}/users/{gym.members['owner'].id}"
+
+    invitation = {"email": "z@example.com", "full_name": "Z", **roles}
+    assert admin.post(f"{gym.url}/users", json=invitation).status_code == 403
+    assert admin.put(f"{trainer}/roles", json=roles).status_code == 403
+    assert admin.put(f"{myself}/roles", json=roles).status_code == 403
+    assert admin.post(f"{owner}/deactivate").status_code == 403
+
+
+def test_owner_role_cannot_be_limited_to_a_branch(sign_in, gym):
+    owner = sign_in(gym.email("owner"))
+    roles = [{"role": "gym_owner", "branch_id": str(gym.north.id)}]
+
+    response = owner.put(f"{gym.url}/users/{gym.members['admin'].id}/roles", json={"roles": roles})
+
+    assert response.status_code == 422
+
+
+def test_the_last_owner_cannot_be_removed(sign_in, gym):
+    owner = sign_in(gym.email("owner"))
+    myself = f"{gym.url}/users/{gym.members['owner'].id}"
+
+    demote = owner.put(f"{myself}/roles", json={"roles": [{"role": "trainer"}]})
+    deactivate = owner.post(f"{myself}/deactivate")
+
+    assert demote.json()["error"]["code"] == "last_owner"
+    assert deactivate.json()["error"]["code"] == "last_owner"
+
+
+def test_role_changes_and_deactivation_apply_to_open_sessions(sign_in, gym):
+    owner = sign_in(gym.email("owner"))
+    admin = sign_in(gym.email("admin"))
+    url = f"{gym.url}/users/{gym.members['admin'].id}"
+    assert admin.get(f"{gym.url}/users").status_code == 200
+
+    roles = {"roles": [{"role": "trainer", "branch_id": str(gym.south.id)}]}
+    assert owner.put(f"{url}/roles", json=roles).status_code == 200
+    assert admin.get(f"{gym.url}/users").status_code == 403
+    assert [b["code"] for b in admin.get(f"{gym.url}/branches").json()["data"]] == ["SOUTH"]
+
+    assert owner.post(f"{url}/deactivate").status_code == 200
+    assert admin.get(gym.url).status_code == 404
+    assert admin.get("/api/v1/auth/me").json()["data"]["gyms"] == []
+
+
+def test_unknown_fields_are_rejected(sign_in, gym):
+    owner = sign_in(gym.email("owner"))
+
+    response = owner.post(
+        f"{gym.url}/branches",
+        json={"name": "E", "code": "E", "tenant_id": str(uuid.uuid4())},
+    )
+
+    assert response.status_code == 422

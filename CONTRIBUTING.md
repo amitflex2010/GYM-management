@@ -3,7 +3,8 @@
 ## Workflow
 
 * Work through one sprint work package at a time (roadmap IDs such as `SP2.3`).
-* Branch from `main`: `feature/sp2.3-role-model`, `fix/...`.
+* One branch per sprint, named `sprint<N>` (`sprint2`, `sprint3`, ...). Merge into `main` through a
+  pull request.
 * Commit messages: imperative summary, with the work package id when there is one.
 * A work package is done when it meets the roadmap's Definition of Done, including tests,
   tenant and authorization checks, and documentation.
@@ -27,6 +28,11 @@ docker compose exec frontend npm test
 * Success responses use `DataResponse` or `PageResponse`. Raise `AppError` subclasses for
   expected failures; do not build error bodies by hand.
 * Every schema change needs a migration.
+* Every route depends on `CurrentAuth`, `require_platform_admin`, `require_gym_wide` or
+  `require_in_any_branch`. A public route must be added to `PUBLIC` in `tests/test_authorization.py`.
+* With `require_in_any_branch`, limit the query to `context.branch_scope(...)`.
+* New permissions go in `app/modules/access/permissions.py`.
+* Lock the owning row (gym or account) before its child rows.
 
 ## Tenant data
 
@@ -38,7 +44,10 @@ docker compose exec frontend npm test
 ## Secrets and personal data
 
 * Secrets come from environment variables. Only `.env.example`, with placeholders, is committed.
-* A new setting goes in `app/core/config.py` and `.env.example`. Secrets use `SecretStr` and
+* A new setting goes in `app/core/config.py`; add it to `.env.example` and
+  `docker-compose.yml` if it differs between environments. Secrets use `SecretStr` and
   have no default.
+* The one exception to the rule below: outside production, account links are written to the
+  log because there is no email delivery yet.
 * Never log passwords, tokens, request bodies, query strings or member personal data.
 * If a secret is ever committed, rotate it; removing it from a later commit is not enough.

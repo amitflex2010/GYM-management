@@ -21,6 +21,15 @@ class Settings(BaseSettings):
     db_name: str = "gymflow"
     db_connect_timeout_seconds: int = 3
 
+    # Where the web app is served. Used for account links and the cross-site request check.
+    frontend_url: str = "http://localhost:5173"
+    session_idle_minutes: int = 120
+    session_absolute_hours: int = 12
+    invitation_ttl_hours: int = 72
+    password_reset_ttl_minutes: int = 60
+    login_max_failures: int = 5
+    login_lockout_minutes: int = 15
+
     @property
     def database_url(self) -> URL:
         return URL.create(

@@ -17,10 +17,19 @@ class AppError(Exception):
     status_code = 400
     code = "bad_request"
 
-    def __init__(self, message: str, details: list[dict] | None = None) -> None:
+    def __init__(
+        self, message: str, details: list[dict] | None = None, *, code: str | None = None
+    ) -> None:
         super().__init__(message)
         self.message = message
         self.details = details or []
+        if code:
+            self.code = code
+
+
+class UnauthorizedError(AppError):
+    status_code = 401
+    code = "unauthorized"
 
 
 class NotFoundError(AppError):

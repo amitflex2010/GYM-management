@@ -2,7 +2,7 @@
 
 Multi-tenant gym management SaaS. The plan is in
 [GymFlow_End_to_End_Sprint_Roadmap.md](GymFlow_End_to_End_Sprint_Roadmap.md).
-Current state: **Sprint 1 (foundation)**. There are no business features or authentication yet.
+Current state: **Sprint 2 (accounts, access control and gym lifecycle)**. No member or billing features yet.
 
 ## Requirements
 
@@ -33,6 +33,25 @@ Ports are changed in `.env`. All are bound to 127.0.0.1 only.
 
 `POSTGRES_PASSWORD` is applied only when the database is first created. Changing it later means
 changing it in PostgreSQL too, or recreating the volume.
+
+## First sign-in
+
+Create a platform administrator (you are asked for a password of 12+ characters):
+
+```sh
+docker compose run --rm backend python -m app.cli create-platform-admin \
+  --email you@example.com --name "Your Name"
+```
+
+Then use the API docs at http://localhost:8010/docs:
+
+1. `POST /api/v1/auth/login` with that account.
+2. `POST /api/v1/platform/tenants` to create a gym and invite its owner.
+3. No email is sent yet. Copy the owner's link from `docker compose logs backend`
+   (the line starting `LOCAL ONLY`) and open it to choose a password.
+4. `POST /api/v1/platform/tenants/{id}/activate`.
+
+The owner can now sign in at http://localhost:5173.
 
 ## Everyday commands
 
@@ -67,7 +86,7 @@ Frontend: run `npm install <package>` in `frontend/`, then `docker compose up --
 backend/
   app/core/       config, logging, errors, responses, middleware
   app/db/         model conventions, session, model registry
-  app/modules/    business modules (tenants so far)
+  app/modules/    business modules: tenants, identity, access
   app/api/        health probes and /api/v1 routers
   migrations/     Alembic
   tests/

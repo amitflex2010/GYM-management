@@ -9,7 +9,15 @@ from datetime import UTC, datetime
 request_id_var: ContextVar[str | None] = ContextVar("request_id", default=None)
 
 # Only these `extra=` keys are emitted, so sensitive values cannot slip into logs by accident.
-_EXTRA_FIELDS = ("method", "path", "status_code", "duration_ms")
+_EXTRA_FIELDS = (
+    "method",
+    "path",
+    "status_code",
+    "duration_ms",
+    "event",
+    "user_id",
+    "tenant_id",
+)
 
 
 class JsonFormatter(logging.Formatter):

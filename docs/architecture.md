@@ -301,6 +301,11 @@ A LangGraph workflow in the API process asks an OpenAI model which MCP tools to 
 in-process as the signed-in person, and stops for confirmation before any change. See
 [assistant.md](assistant.md).
 
+## Reminders
+
+The notifications module records and sends member reminders; n8n only triggers its runs. See
+[automation.md](automation.md).
+
 ## Conventions for status and lookup values
 
 * A **status** drives behaviour, so it is a fixed enum in code with a CHECK constraint.

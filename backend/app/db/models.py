@@ -24,6 +24,12 @@ from app.modules.configuration.models import (
 from app.modules.identity.models import AccountToken, User, UserSession
 from app.modules.members.models import Member, MemberDocument, MemberEvent, MemberPhoto
 from app.modules.memberships.models import Freeze, MembershipPlan, Subscription
+from app.modules.notifications.models import (
+    AutomationRun,
+    Notification,
+    NotificationSettings,
+    OptOut,
+)
 from app.modules.staff.models import Shift, StaffProfile, TrainerAssignment
 from app.modules.tenants.models import Branch, Tenant
 from app.modules.workouts.models import (
@@ -78,6 +84,10 @@ __all__ = [
     "ToolCall",
     "Conversation",
     "ConversationMessage",
+    "AutomationRun",
+    "Notification",
+    "NotificationSettings",
+    "OptOut",
     "User",
     "Visit",
     "UserSession",

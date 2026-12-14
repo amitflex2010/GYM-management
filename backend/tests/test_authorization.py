@@ -17,6 +17,8 @@ PUBLIC = {
     "/api/v1/auth/password-reset/request",
     "/api/v1/auth/password-reset/confirm",
     "/api/v1/auth/invitations/accept",
+    # Not for people: it takes the scheduler's key (see test_notifications).
+    "/api/v1/automation/run",
     "/health/live",
     "/health/ready",
 }
@@ -53,6 +55,7 @@ def fill(path: str, **ids) -> str:
         "measurement_id",
         "token_id",
         "conversation_id",
+        "notification_id",
     ):
         path = path.replace(f"{{{name}}}", str(ids.get(name, uuid.uuid4())))
     return path
@@ -116,6 +119,15 @@ def a_body(gym) -> dict[tuple[str, str], dict]:
         },
         ("POST", "/members/{member_id}/measurements/{measurement_id}/cancel"): {"reason": "x"},
         ("POST", "/agent-tokens"): {"name": "X"},
+        ("PUT", "/notification-settings"): {
+            "membership_expiry": True,
+            "expiry_days": [1],
+            "payment_due": True,
+            "payment_grace_days": 1,
+            "payment_repeat_days": 1,
+            "class_updates": True,
+        },
+        ("PUT", "/members/{member_id}/reminders"): {"enabled": False},
         ("POST", "/assistant/messages"): {"message": "x"},
         ("POST", "/assistant/conversations/{conversation_id}/decision"): {
             "action_id": "x",

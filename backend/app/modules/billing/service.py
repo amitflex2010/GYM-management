@@ -563,6 +563,21 @@ def _balances(tenant: Tenant):
     )
 
 
+def unpaid(session: Session, tenant: Tenant) -> list[tuple[uuid.UUID, Decimal, dt.date]]:
+    """(member, amount owed, date of the oldest unpaid invoice) for everyone who owes."""
+    balances = _balances(tenant).subquery()
+    rows = session.execute(
+        select(
+            balances.c.member_id,
+            func.sum(balances.c.due),
+            func.min(balances.c.issued_on),
+        )
+        .where(balances.c.due > 0)
+        .group_by(balances.c.member_id)
+    )
+    return [(member, calc.money(Decimal(due)), since) for member, due, since in rows]
+
+
 def dues(
     session: Session,
     tenant: Tenant,

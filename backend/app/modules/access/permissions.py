@@ -45,6 +45,11 @@ class Permission(StrEnum):
     TRAINER_ASSIGN = "trainer:assign"  # give a member a trainer
     ASSIGNED_MEMBERS_READ = "member:read_assigned"  # a trainer's own members, limited
 
+    CLASS_READ = "class:read"  # timetable, rosters, a member's bookings
+    CLASS_MANAGE = "class:manage"  # class types, booking rules, scheduling
+    CLASS_BOOK = "class:book"  # book, cancel and mark attendance
+    CLASS_ATTEND_OWN = "class:attend_own"  # a trainer's own classes
+
 
 _BASIC = frozenset({Permission.TENANT_READ, Permission.BRANCH_READ})
 
@@ -71,13 +76,17 @@ ROLE_PERMISSIONS: dict[Role, frozenset[Permission]] = {
         Permission.STAFF_READ,
         Permission.STAFF_MANAGE,
         Permission.TRAINER_ASSIGN,
+        Permission.CLASS_READ,
+        Permission.CLASS_MANAGE,
+        Permission.CLASS_BOOK,
     },
     Role.RECEPTIONIST: _BASIC
     | {Permission.MEMBER_READ, Permission.MEMBER_MANAGE, Permission.SUBSCRIPTION_MANAGE}
     | {Permission.BILLING_READ, Permission.BILLING_RECORD}
     | {Permission.ATTENDANCE_READ, Permission.ATTENDANCE_RECORD}
-    | {Permission.STAFF_READ, Permission.TRAINER_ASSIGN},
-    Role.TRAINER: _BASIC | {Permission.ASSIGNED_MEMBERS_READ},
+    | {Permission.STAFF_READ, Permission.TRAINER_ASSIGN}
+    | {Permission.CLASS_READ, Permission.CLASS_BOOK},
+    Role.TRAINER: _BASIC | {Permission.ASSIGNED_MEMBERS_READ, Permission.CLASS_ATTEND_OWN},
     Role.MEMBER: _BASIC,
 }
 

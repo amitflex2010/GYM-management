@@ -229,7 +229,7 @@ def replace_shifts(
     return person
 
 
-def _within(intervals: list[tuple[int, int]], starts: int, ends: int) -> bool:
+def within(intervals: list[tuple[int, int]], starts: int, ends: int) -> bool:
     """Whether the opening intervals, joined where they touch, cover the whole shift."""
     reached = starts
     for opens, closes in sorted(intervals):
@@ -270,7 +270,7 @@ def conflicts(
                 for i in schedules[key]
                 if i.weekday == shift.weekday
             ]
-            if not _within(day, shift.starts_minute, shift.ends_minute):
+            if not within(day, shift.starts_minute, shift.ends_minute):
                 warnings.append("outside opening hours")
         result[shift.id] = warnings
     return result

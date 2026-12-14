@@ -44,6 +44,9 @@ def fill(path: str, **ids) -> str:
         "invoice_id",
         "payment_id",
         "visit_id",
+        "class_type_id",
+        "session_id",
+        "booking_id",
     ):
         path = path.replace(f"{{{name}}}", str(ids.get(name, uuid.uuid4())))
     return path
@@ -63,6 +66,25 @@ def a_body(gym) -> dict[tuple[str, str], dict]:
         ("PUT", "/staff/{user_id}/shifts"): {"shifts": []},
         ("PUT", "/members/{member_id}/trainer"): {"trainer_id": str(uuid.uuid4())},
         ("POST", "/members/{member_id}/trainer/end"): {"reason": "x"},
+        ("PUT", "/classes/settings"): {
+            "booking_days_ahead": 1,
+            "cancel_cutoff_minutes": 1,
+            "max_upcoming": 1,
+            "max_per_day": 1,
+            "waitlist_size": 1,
+        },
+        ("POST", "/class-types"): {"name": "X", "duration_minutes": 30, "capacity": 1},
+        ("PATCH", "/class-types/{class_type_id}"): {"name": "Y"},
+        ("POST", "/branches/{branch_id}/class-sessions"): {
+            "class_type_id": str(uuid.uuid4()),
+            "trainer_id": str(uuid.uuid4()),
+            "date": "2027-01-01",
+            "starts": "10:00",
+        },
+        ("PATCH", "/class-sessions/{session_id}"): {"capacity": 1},
+        ("POST", "/class-sessions/{session_id}/cancel"): {"reason": "x"},
+        ("POST", "/class-sessions/{session_id}/bookings"): {"member_id": str(uuid.uuid4())},
+        ("POST", "/bookings/{booking_id}/attendance"): {"status": "attended"},
         ("PUT", "/billing/settings"): {
             "tax_label": "X",
             "tax_rate": "1",

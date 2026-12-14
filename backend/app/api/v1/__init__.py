@@ -7,6 +7,7 @@ from app.api.v1 import (
     attendance,
     auth,
     billing,
+    classes,
     configuration,
     gyms,
     members,
@@ -28,5 +29,6 @@ for module in (
     billing,
     attendance,
     staff,
+    classes,
 ):
     router.include_router(module.router)

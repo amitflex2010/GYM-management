@@ -11,6 +11,7 @@ from app.modules.billing.models import (
     Payment,
     Refund,
 )
+from app.modules.classes.models import Booking, ClassSession, ClassSettings, ClassType
 from app.modules.configuration.models import (
     Holiday,
     LookupValue,
@@ -52,6 +53,10 @@ __all__ = [
     "Shift",
     "StaffProfile",
     "TrainerAssignment",
+    "Booking",
+    "ClassSession",
+    "ClassSettings",
+    "ClassType",
     "User",
     "Visit",
     "UserSession",

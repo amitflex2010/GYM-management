@@ -46,6 +46,7 @@ payments * --- * invoices (through allocations)
 members 1 --- * visits * --- 1 branches
 tenant_memberships 1 --- 0..1 staff_profiles; 1 --- * staff_shifts, trainer_assignments
 members 1 --- * trainer_assignments
+class_types 1 --- * class_sessions 1 --- * class_bookings * --- 1 members
 ```
 
 `tenants 1 --- *` opening_hours, holidays, operating_policies and lookup_values; each row with a
@@ -105,6 +106,10 @@ on every request. A gym or branch you may not see answers 404.
 | Edit staff details and hours | all | not owners or admins | own branch's receptionists and trainers | no |
 | Assign a trainer to a member | all | all | own branch | receptionist: own branch |
 | See assigned members (limited) | - | - | - | trainer |
+| Class types and booking rules | all | all | no | no |
+| Schedule and cancel classes | all | all | own branch | no |
+| Book, cancel a booking, mark attendance | all | all | own branch | receptionist: own branch |
+| See own classes and mark attendance | - | - | - | trainer |
 
 Trainers and the member role have no access to member records; trainers have only the limited
 view under Staff and trainers below.
@@ -244,6 +249,26 @@ See [ADR 7](adr/0007-check-in-and-devices.md) for the device boundary.
 * **What a trainer sees:** only members assigned to them: name, number, phone, emergency contact,
   whether the membership allows training, and recent visits. No address, documents or billing.
 
+## Classes
+
+* A **class type** sets the name, length and usual places. A **session** is one class on one date
+  at one branch, with a trainer and optional room. "Weekly until" creates a session per week, up
+  to a year, and reports the dates skipped. To move a class, cancel it and schedule it again.
+* **Refused:** a trainer or room taken at that time (also enforced by the database), a time when
+  the branch is closed, a trainer who cannot train there, the past. **Flagged** later: trainer no
+  longer available, branch now closed, outside the trainer's working hours.
+* **Booking** (by staff) needs an active member whose membership covers the class date at that
+  branch; grace days count only for today's classes. Refused too: an overlapping class, the daily
+  or upcoming limit, or booking earlier than allowed. Rules and their defaults: 14 days ahead,
+  2 classes a day, 10 upcoming bookings, 20 waitlist places, late within 120 minutes.
+* **Waitlist:** first come, first served. A freed place goes automatically to the first waiting
+  member who is still eligible, until the class starts.
+* **Cancelling** a booking is possible until the start and marked late inside the cut-off; there
+  is no penalty. Cancelling a class cancels its bookings. After the start, staff may still book a
+  walk-in if there is a place.
+* **Class attendance** (attended, no show) is kept on the booking, separate from gym visits. It
+  opens 30 minutes before the start; after 7 days only owners and admins change it.
+
 ## Conventions for status and lookup values
 
 * A **status** drives behaviour, so it is a fixed enum in code with a CHECK constraint.
@@ -263,6 +288,9 @@ See [ADR 7](adr/0007-check-in-and-devices.md) for the device boundary.
   printable or emailed copy.
 * Staff need a user account. Working hours repeat weekly; there are no dated time off,
   one-off shifts or trainer session bookings.
+* Members cannot book for themselves, and nobody is told about a waitlist place or a cancelled
+  class (Sprint 11). No penalty for late cancellation or no-show, and no paid classes.
+* A trainer's classes are compared by clock time, even across branches in different zones.
 * One tax rate per gym. No pro-rata credit is worked out when a plan changes.
 * Memberships sold before Sprint 6 have no invoice until someone creates one.
 * Plan prices have two decimals. Changing the gym's currency re-labels plan prices without

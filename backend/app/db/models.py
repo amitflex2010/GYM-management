@@ -24,6 +24,14 @@ from app.modules.members.models import Member, MemberDocument, MemberEvent, Memb
 from app.modules.memberships.models import Freeze, MembershipPlan, Subscription
 from app.modules.staff.models import Shift, StaffProfile, TrainerAssignment
 from app.modules.tenants.models import Branch, Tenant
+from app.modules.workouts.models import (
+    Exercise,
+    Measurement,
+    PlanAssignment,
+    PlanVersion,
+    WorkoutLog,
+    WorkoutPlan,
+)
 
 __all__ = [
     "AccountToken",
@@ -57,6 +65,12 @@ __all__ = [
     "ClassSession",
     "ClassSettings",
     "ClassType",
+    "Exercise",
+    "Measurement",
+    "PlanAssignment",
+    "PlanVersion",
+    "WorkoutLog",
+    "WorkoutPlan",
     "User",
     "Visit",
     "UserSession",

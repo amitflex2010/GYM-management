@@ -3,6 +3,7 @@ import { ApiError, send, upload } from "./api";
 import { MemberVisits } from "./Attendance";
 import { Dues, MemberBilling, Reports } from "./Billing";
 import { MemberBookings } from "./Classes";
+import { MemberWorkouts } from "./Workouts";
 import { Memberships, Renewals } from "./Memberships";
 import { MemberTrainer } from "./Staff";
 import { Section, submit, useAction, useResource, type Can } from "./ui";
@@ -388,6 +389,7 @@ function Profile(props: {
       />
       {props.can.has("attendance:read") && <MemberVisits path={path} />}
       {props.can.has("class:read") && <MemberBookings path={path} />}
+      {props.can.has("workout:manage") && <WorkoutsToggle base={props.base} memberId={props.id} />}
       <h3>Profile</h3>
       <form onSubmit={save}>
         <label>
@@ -568,6 +570,20 @@ function History({ path }: { path: string }) {
         ))}
       </ul>
       {data && data.total > data.items.length && <p>Showing the latest {data.items.length}.</p>}
+    </div>
+  );
+}
+
+/** Workouts and measurements are long and personal, so they open on request. */
+function WorkoutsToggle({ base, memberId }: { base: string; memberId: string }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <div>
+      <h3>Workouts</h3>
+      <button onClick={() => setOpen(!open)}>
+        {open ? "Hide workouts" : "Show workouts and measurements"}
+      </button>
+      {open && <MemberWorkouts base={base} memberId={memberId} />}
     </div>
   );
 }

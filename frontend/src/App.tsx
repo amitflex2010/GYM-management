@@ -6,6 +6,7 @@ import { GymSettings } from "./GymSettings";
 import { Members } from "./Members";
 import { Staff } from "./Staff";
 import { PlatformAdmin } from "./PlatformAdmin";
+import { Workouts } from "./Workouts";
 
 const MESSAGES: Record<ServiceStatus, string> = {
   ready: "API and database are ready.",
@@ -87,7 +88,7 @@ function Account() {
   const [loading, setLoading] = useState(true);
   const [sent, setSent] = useState(false);
   const [forgot, setForgot] = useState(false);
-  const [view, setView] = useState<{ gym: string; page: "attendance" | "classes" | "members" | "staff" | "settings" }>();
+  const [view, setView] = useState<{ gym: string; page: "attendance" | "classes" | "workouts" | "members" | "staff" | "settings" }>();
   const [administering, setAdministering] = useState(false);
 
   useEffect(() => {
@@ -154,6 +155,11 @@ function Account() {
                   Classes
                 </button>
               )}
+              {(granted(gym).has("workout:coach") || granted(gym).has("workout:manage")) && (
+                <button onClick={() => setView({ gym: gym.tenant.id, page: "workouts" })}>
+                  Workouts
+                </button>
+              )}
               {(granted(gym).has("staff:read") || isTrainer(gym)) && (
                 <button onClick={() => setView({ gym: gym.tenant.id, page: "staff" })}>
                   Staff
@@ -191,6 +197,8 @@ function Account() {
                   isTrainer: isTrainer(open),
                 }}
               />
+            ) : view.page === "workouts" ? (
+              <Workouts key={open.tenant.id} gymId={open.tenant.id} isTrainer={isTrainer(open)} />
             ) : view.page === "staff" ? (
               <Staff
                 key={open.tenant.id}

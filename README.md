@@ -2,7 +2,7 @@
 
 Multi-tenant gym management SaaS. The plan is in
 [GymFlow_End_to_End_Sprint_Roadmap.md](GymFlow_End_to_End_Sprint_Roadmap.md).
-Current state: **Sprint 2 (accounts, access control and gym lifecycle)**. No member or billing features yet.
+Current state: **Sprint 3 (gym configuration and master data)**. No member or billing features yet.
 
 ## Requirements
 
@@ -51,7 +51,8 @@ Then use the API docs at http://localhost:8010/docs:
    (the line starting `LOCAL ONLY`) and open it to choose a password.
 4. `POST /api/v1/platform/tenants/{id}/activate`.
 
-The owner can now sign in at http://localhost:5173.
+The owner can now sign in at http://localhost:5173 and use **Settings** for the gym profile,
+branches, opening hours, holidays, check-in rules and lists.
 
 ## Everyday commands
 
@@ -86,7 +87,7 @@ Frontend: run `npm install <package>` in `frontend/`, then `docker compose up --
 backend/
   app/core/       config, logging, errors, responses, middleware
   app/db/         model conventions, session, model registry
-  app/modules/    business modules: tenants, identity, access
+  app/modules/    business modules: tenants, identity, access, configuration
   app/api/        health probes and /api/v1 routers
   migrations/     Alembic
   tests/

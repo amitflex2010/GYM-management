@@ -1,4 +1,4 @@
-"""Tenant lifecycle and the branch operations needed for access control."""
+"""Tenant lifecycle, gym profile and branches."""
 
 import uuid
 
@@ -78,8 +78,8 @@ def get_branch(session: Session, tenant_id: uuid.UUID, branch_id: uuid.UUID) -> 
     return branch
 
 
-def create_branch(session: Session, tenant_id: uuid.UUID, name: str, code: str) -> Branch:
-    branch = Branch(tenant_id=tenant_id, name=name, code=code)
+def create_branch(session: Session, tenant_id: uuid.UUID, values: dict) -> Branch:
+    branch = Branch(tenant_id=tenant_id, **values)
     try:
         with session.begin_nested():
             session.add(branch)
@@ -89,3 +89,22 @@ def create_branch(session: Session, tenant_id: uuid.UUID, name: str, code: str) 
         raise ConflictError("That branch code is already in use.", code="code_taken") from error
     session.commit()
     return branch
+
+
+def update_branch(
+    session: Session, tenant_id: uuid.UUID, branch_id: uuid.UUID, changes: dict
+) -> Branch:
+    """Only fields validated by the caller may be passed; the code never changes."""
+    branch = get_branch(session, tenant_id, branch_id)
+    for name, value in changes.items():
+        setattr(branch, name, value)
+    session.commit()
+    return branch
+
+
+def update_tenant(session: Session, tenant_id: uuid.UUID, changes: dict) -> Tenant:
+    tenant = get_tenant(session, tenant_id, lock=True)
+    for name, value in changes.items():
+        setattr(tenant, name, value)
+    session.commit()
+    return tenant

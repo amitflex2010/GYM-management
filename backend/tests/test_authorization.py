@@ -30,7 +30,8 @@ def operations(app):
 
 
 def fill(path: str, **ids) -> str:
-    for name in ("tenant_id", "branch_id", "user_id"):
+    path = path.replace("{category}", "payment_method")
+    for name in ("tenant_id", "branch_id", "user_id", "holiday_id", "value_id"):
         path = path.replace(f"{{{name}}}", str(ids.get(name, uuid.uuid4())))
     return path
 
@@ -40,6 +41,21 @@ def a_body(gym) -> dict[tuple[str, str], dict]:
     roles = [{"role": "receptionist"}]
     return {
         ("POST", "/branches"): {"name": "East", "code": "EAST"},
+        ("PATCH", "/branches/{branch_id}"): {"name": "Renamed"},
+        ("PATCH", "/profile"): {"name": "Renamed"},
+        ("PUT", "/opening-hours"): {"intervals": []},
+        ("PUT", "/branches/{branch_id}/opening-hours"): {"intervals": []},
+        ("POST", "/holidays"): {"date": "2027-01-01", "name": "New year"},
+        ("PUT", "/policies"): {
+            "checkout_required": True,
+            "duplicate_checkin_window_minutes": 1,
+            "allow_checkin_outside_hours": True,
+            "membership_grace_days": 1,
+            "expiry_reminder_days": 1,
+        },
+        ("PUT", "/branches/{branch_id}/policies"): {},
+        ("POST", "/lookups/{category}"): {"code": "x", "label": "X"},
+        ("PATCH", "/lookups/{category}/{value_id}"): {"label": "X"},
         ("POST", "/users"): {"email": "x@example.com", "full_name": "X", "roles": roles},
         ("PUT", "/users/{user_id}/roles"): {"roles": roles},
     }

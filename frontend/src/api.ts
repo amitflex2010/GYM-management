@@ -16,7 +16,10 @@ export interface Me {
   email: string;
   full_name: string;
   is_platform_admin: boolean;
-  gyms: { tenant: { id: string; name: string }; roles: { role: string }[] }[];
+  gyms: {
+    tenant: { id: string; name: string };
+    roles: { role: string; permissions: string[] }[];
+  }[];
 }
 
 export class ApiError extends Error {
@@ -29,9 +32,9 @@ export class ApiError extends Error {
 }
 
 /** Calls /api/v1. The session cookie is HttpOnly and sent by the browser. */
-async function request<T>(path: string, body?: unknown): Promise<T> {
+export async function send<T>(method: string, path: string, body?: unknown): Promise<T> {
   const response = await fetch(`/api/v1${path}`, {
-    method: body === undefined ? "GET" : "POST",
+    method,
     headers: body === undefined ? undefined : { "Content-Type": "application/json" },
     body: body === undefined ? undefined : JSON.stringify(body),
   });
@@ -45,6 +48,9 @@ async function request<T>(path: string, body?: unknown): Promise<T> {
   }
   return payload.data as T;
 }
+
+const request = <T>(path: string, body?: unknown) =>
+  send<T>(body === undefined ? "GET" : "POST", path, body);
 
 export const api = {
   me: () => request<Me>("/auth/me"),

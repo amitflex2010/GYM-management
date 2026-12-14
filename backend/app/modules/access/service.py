@@ -26,7 +26,7 @@ from app.modules.identity import service as identity
 from app.modules.identity.models import TokenPurpose, User, UserStatus
 from app.modules.identity.notifications import Notifier
 from app.modules.identity.security import hash_password
-from app.modules.tenants.models import Branch, Tenant, TenantStatus
+from app.modules.tenants.models import Branch, BranchStatus, Tenant, TenantStatus
 
 
 @dataclass(frozen=True)
@@ -161,16 +161,26 @@ def _require_may_manage(context: TenantContext, roles: Iterable[str]) -> None:
 
 
 def _require_tenant_branches(
-    session: Session, tenant_id: uuid.UUID, grants: Iterable[Grant]
+    session: Session,
+    tenant_id: uuid.UUID,
+    grants: Iterable[Grant],
+    held: Iterable[uuid.UUID | None] = (),
 ) -> None:
+    """Branches must belong to the gym; new roles cannot be given in an inactive one."""
     wanted = {g.branch_id for g in grants if g.branch_id}
     if not wanted:
         return
-    found = session.scalars(
-        select(Branch.id).where(Branch.tenant_id == tenant_id, Branch.id.in_(wanted))
-    ).all()
+    found = dict(
+        session.execute(
+            select(Branch.id, Branch.status).where(
+                Branch.tenant_id == tenant_id, Branch.id.in_(wanted)
+            )
+        ).all()
+    )
     if wanted - set(found):
         raise NotFoundError("Branch not found.")
+    if any(found[b] != BranchStatus.ACTIVE for b in wanted - set(held)):
+        raise ConflictError("That branch is inactive.", code="branch_inactive")
 
 
 def _is_active_owner(membership: TenantMembership) -> bool:
@@ -329,7 +339,8 @@ def set_roles(
     membership = get_user(session, tenant_id, membership_id)
     _require_may_manage(context, [a.role for a in membership.assignments])
     _require_may_manage(context, [g.role for g in grants])
-    _require_tenant_branches(session, tenant_id, grants)
+    held = [a.branch_id for a in membership.assignments]
+    _require_tenant_branches(session, tenant_id, grants, held)
     if _is_active_owner(membership) and not any(g.role == Role.GYM_OWNER for g in grants):
         _require_another_owner(session, membership)
     _replace_assignments(session, membership, grants)

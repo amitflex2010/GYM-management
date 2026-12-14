@@ -100,24 +100,16 @@ class CreateTenantIn(Input):
     owner: OwnerIn
 
 
-class CreateBranchIn(Input):
-    name: Name
-    code: BranchCode
-
-
 class TenantOut(Output):
     id: uuid.UUID
     name: str
     slug: str
     status: str
     created_at: datetime
-
-
-class BranchOut(Output):
-    id: uuid.UUID
-    name: str
-    code: str
-    status: str
+    timezone: str
+    currency: str
+    locale: str
+    week_starts_on: int
 
 
 class RoleOut(Output):

@@ -17,7 +17,10 @@ class Role(StrEnum):
 class Permission(StrEnum):
     TENANT_READ = "tenant:read"
     BRANCH_READ = "branch:read"
-    BRANCH_CREATE = "branch:create"
+    BRANCH_MANAGE = "branch:manage"  # create, activate, deactivate
+    BRANCH_CONFIGURE = "branch:configure"  # details, hours, holidays, policies of a branch
+    TENANT_UPDATE = "tenant:update"  # gym profile and logo
+    CONFIG_MANAGE = "config:manage"  # gym-wide hours, holidays, policies, reference data
     USER_READ = "user:read"
     USER_MANAGE = "user:manage"
 
@@ -26,7 +29,13 @@ _BASIC = frozenset({Permission.TENANT_READ, Permission.BRANCH_READ})
 
 ROLE_PERMISSIONS: dict[Role, frozenset[Permission]] = {
     Role.GYM_OWNER: frozenset(Permission),
-    Role.GYM_ADMIN: _BASIC | {Permission.USER_READ, Permission.USER_MANAGE},
+    Role.GYM_ADMIN: _BASIC
+    | {
+        Permission.USER_READ,
+        Permission.USER_MANAGE,
+        Permission.BRANCH_CONFIGURE,
+        Permission.CONFIG_MANAGE,
+    },
     Role.RECEPTIONIST: _BASIC,
     Role.TRAINER: _BASIC,
     Role.MEMBER: _BASIC,

@@ -9,6 +9,7 @@ from app.api.v1.schemas import AccountIn, CreateTenantIn, OwnerIn, TenantOut
 from app.core.errors import ConflictError, NotFoundError
 from app.core.responses import DataResponse, PageMeta, PageResponse
 from app.modules.access import service as access
+from app.modules.configuration import service as configuration
 from app.modules.identity import service as identity
 from app.modules.identity.models import UserStatus
 from app.modules.tenants import service as tenants
@@ -27,6 +28,7 @@ def _tenant(tenant: Tenant) -> DataResponse[TenantOut]:
 def create_tenant(body: CreateTenantIn, db: DbSession, notifier: NotifierDep):
     """Creates a pending gym and invites its first owner."""
     tenant = tenants.create_tenant(db, body.name, body.slug)
+    configuration.seed_lookups(db, tenant.id)
     # invite_owner commits, so the gym and its owner are created together or not at all.
     access.invite_owner(db, notifier, tenant.id, body.owner.email, body.owner.full_name)
     return _tenant(tenant)

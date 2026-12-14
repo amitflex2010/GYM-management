@@ -18,7 +18,7 @@ export interface Me {
   is_platform_admin: boolean;
   gyms: {
     tenant: { id: string; name: string };
-    roles: { role: string; permissions: string[] }[];
+    roles: { role: string; branch_id: string | null; permissions: string[] }[];
   }[];
 }
 

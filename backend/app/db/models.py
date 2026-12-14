@@ -21,6 +21,7 @@ from app.modules.configuration.models import (
 from app.modules.identity.models import AccountToken, User, UserSession
 from app.modules.members.models import Member, MemberDocument, MemberEvent, MemberPhoto
 from app.modules.memberships.models import Freeze, MembershipPlan, Subscription
+from app.modules.staff.models import Shift, StaffProfile, TrainerAssignment
 from app.modules.tenants.models import Branch, Tenant
 
 __all__ = [
@@ -48,6 +49,9 @@ __all__ = [
     "RoleAssignment",
     "Tenant",
     "TenantMembership",
+    "Shift",
+    "StaffProfile",
+    "TrainerAssignment",
     "User",
     "Visit",
     "UserSession",

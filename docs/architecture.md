@@ -44,6 +44,8 @@ subscriptions 1 --- * subscription_freezes; 1 --- 0..1 live invoice
 invoices 1 --- * invoice_lines, credit_notes; payments 1 --- * refunds
 payments * --- * invoices (through allocations)
 members 1 --- * visits * --- 1 branches
+tenant_memberships 1 --- 0..1 staff_profiles; 1 --- * staff_shifts, trainer_assignments
+members 1 --- * trainer_assignments
 ```
 
 `tenants 1 --- *` opening_hours, holidays, operating_policies and lookup_values; each row with a
@@ -99,9 +101,13 @@ on every request. A gym or branch you may not see answers 404.
 | Tax settings | all | all | no | no |
 | Check in and out, see attendance | all | all | own branch | receptionist: own branch |
 | Admit an ineligible member, cancel an earlier day's check-in | all | all | own branch | no |
+| See colleagues and the rota | all | all | own branch | receptionist: own branch |
+| Edit staff details and hours | all | not owners or admins | own branch's receptionists and trainers | no |
+| Assign a trainer to a member | all | all | own branch | receptionist: own branch |
+| See assigned members (limited) | - | - | - | trainer |
 
-Trainers and the member role have no access to member records yet; trainers get access to
-assigned members in Sprint 8.
+Trainers and the member role have no access to member records; trainers have only the limited
+view under Staff and trainers below.
 
 The full profile (including tax id) is readable by owners and gym-wide admins only. A gym always
 keeps at least one active owner. Platform administrators manage gyms and accounts but cannot
@@ -223,6 +229,21 @@ See [ADR 7](adr/0007-check-in-and-devices.md) for the device boundary.
   member number or phone number. A visit belongs to the branch where it happened.
 * **Counts** are calculated from visits, by the branch's local date; cancelled ones are left out.
 
+## Staff and trainers
+
+* **Staff** are gym users with a role other than member. Roles and branches are managed as before;
+  a staff profile adds job, engagement status, notes, skills and specializations. Notes, phone and
+  dates are shown only to those who may edit the profile.
+* **Working hours** are a weekly pattern per branch. Refused: two of one person's shifts
+  overlapping (also across branches) and shifts where they have no role. Reported, not refused:
+  outside opening hours, on leave, account not active, role since removed, inactive branch.
+* **Trainers:** a member has at most one at a time; changing or removing keeps the history with
+  who and why. A trainer can be assigned when their account and engagement are active and their
+  role covers the member's home branch. If that stops being true, the member's page says so.
+  Ending an engagement ends the assignments and removes the hours; it does not disable sign-in.
+* **What a trainer sees:** only members assigned to them: name, number, phone, emergency contact,
+  whether the membership allows training, and recent visits. No address, documents or billing.
+
 ## Conventions for status and lookup values
 
 * A **status** drives behaviour, so it is a fixed enum in code with a CHECK constraint.
@@ -240,6 +261,8 @@ See [ADR 7](adr/0007-check-in-and-devices.md) for the device boundary.
 * Family members cannot share a phone number.
 * Invoices have not been checked against any country's tax invoice rules, and there is no
   printable or emailed copy.
+* Staff need a user account. Working hours repeat weekly; there are no dated time off,
+  one-off shifts or trainer session bookings.
 * One tax rate per gym. No pro-rata credit is worked out when a plan changes.
 * Memberships sold before Sprint 6 have no invoice until someone creates one.
 * Plan prices have two decimals. Changing the gym's currency re-labels plan prices without

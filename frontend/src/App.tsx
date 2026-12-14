@@ -3,6 +3,7 @@ import { api, fetchServiceStatus, type Me, type ServiceStatus } from "./api";
 import { Attendance } from "./Attendance";
 import { GymSettings } from "./GymSettings";
 import { Members } from "./Members";
+import { Staff } from "./Staff";
 import { PlatformAdmin } from "./PlatformAdmin";
 
 const MESSAGES: Record<ServiceStatus, string> = {
@@ -85,7 +86,7 @@ function Account() {
   const [loading, setLoading] = useState(true);
   const [sent, setSent] = useState(false);
   const [forgot, setForgot] = useState(false);
-  const [view, setView] = useState<{ gym: string; page: "attendance" | "members" | "settings" }>();
+  const [view, setView] = useState<{ gym: string; page: "attendance" | "members" | "staff" | "settings" }>();
   const [administering, setAdministering] = useState(false);
 
   useEffect(() => {
@@ -109,6 +110,7 @@ function Account() {
   if (me) {
     const open = me.gyms.find((g) => g.tenant.id === view?.gym);
     const granted = (gym: Me["gyms"][number]) => new Set(gym.roles.flatMap((r) => r.permissions));
+    const isTrainer = (gym: Me["gyms"][number]) => gym.roles.some((r) => r.role === "trainer");
     const signOut = () =>
       api.logout().finally(() => {
         setView(undefined);
@@ -146,6 +148,11 @@ function Account() {
                   Members
                 </button>
               )}
+              {(granted(gym).has("staff:read") || isTrainer(gym)) && (
+                <button onClick={() => setView({ gym: gym.tenant.id, page: "staff" })}>
+                  Staff
+                </button>
+              )}
               {granted(gym).has("branch:configure") && (
                 <button onClick={() => setView({ gym: gym.tenant.id, page: "settings" })}>
                   Settings
@@ -165,6 +172,19 @@ function Account() {
                 key={open.tenant.id}
                 gymId={open.tenant.id}
                 can={{ has: (permission) => granted(open).has(permission) }}
+              />
+            ) : view.page === "staff" ? (
+              <Staff
+                key={open.tenant.id}
+                gymId={open.tenant.id}
+                viewer={{
+                  can: { has: (permission) => granted(open).has(permission) },
+                  gymWide: open.roles.some(
+                    (r) => !r.branch_id && r.permissions.includes("user:manage"),
+                  ),
+                  isOwner: open.roles.some((r) => r.role === "gym_owner"),
+                  isTrainer: isTrainer(open),
+                }}
               />
             ) : view.page === "members" ? (
               <Members

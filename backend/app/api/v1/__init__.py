@@ -13,6 +13,7 @@ from app.api.v1 import (
     memberships,
     meta,
     platform,
+    staff,
 )
 
 router = APIRouter(prefix="/api/v1", dependencies=[Depends(reject_cross_site_requests)])
@@ -26,5 +27,6 @@ for module in (
     memberships,
     billing,
     attendance,
+    staff,
 ):
     router.include_router(module.router)

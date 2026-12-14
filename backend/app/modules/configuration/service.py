@@ -13,6 +13,7 @@ from sqlalchemy import delete, func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app.core import uploads
 from app.core.errors import AppError, ConflictError, NotFoundError
 from app.modules.configuration.models import (
     Holiday,
@@ -337,21 +338,13 @@ def update_lookup(
 # --- logo --------------------------------------------------------------------------------
 
 
-def _image_type(data: bytes) -> str | None:
-    """Decided from the content, never from what the client claims. SVG can carry scripts."""
-    if data.startswith(b"\x89PNG\r\n\x1a\n"):
-        return "image/png"
-    if data.startswith(b"\xff\xd8\xff"):
-        return "image/jpeg"
-    if data[:4] == b"RIFF" and data[8:12] == b"WEBP":
-        return "image/webp"
-    return None
-
-
 def save_logo(session: Session, tenant_id: uuid.UUID, data: bytes) -> None:
-    content_type = _image_type(data)
-    if content_type is None:
-        raise AppError("The logo must be a PNG, JPEG or WebP image.", code="unsupported_image")
+    content_type = uploads.require_type(
+        data,
+        uploads.IMAGE_TYPES,
+        "The logo must be a PNG, JPEG or WebP image.",
+        "unsupported_image",
+    )
     _lock_gym(session, tenant_id)
     logo = session.get(TenantLogo, tenant_id) or TenantLogo(tenant_id=tenant_id)
     logo.content_type, logo.data = content_type, data

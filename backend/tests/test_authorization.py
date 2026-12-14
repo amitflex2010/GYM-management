@@ -31,7 +31,15 @@ def operations(app):
 
 def fill(path: str, **ids) -> str:
     path = path.replace("{category}", "payment_method")
-    for name in ("tenant_id", "branch_id", "user_id", "holiday_id", "value_id"):
+    for name in (
+        "tenant_id",
+        "branch_id",
+        "user_id",
+        "holiday_id",
+        "value_id",
+        "member_id",
+        "document_id",
+    ):
         path = path.replace(f"{{{name}}}", str(ids.get(name, uuid.uuid4())))
     return path
 
@@ -41,6 +49,13 @@ def a_body(gym) -> dict[tuple[str, str], dict]:
     roles = [{"role": "receptionist"}]
     return {
         ("POST", "/branches"): {"name": "East", "code": "EAST"},
+        ("POST", "/members"): {
+            "full_name": "X",
+            "phone": "+919876500000",
+            "home_branch_id": str(gym.north.id),
+        },
+        ("PATCH", "/members/{member_id}"): {"full_name": "X"},
+        ("POST", "/members/{member_id}/status"): {"status": "inactive"},
         ("PATCH", "/branches/{branch_id}"): {"name": "Renamed"},
         ("PATCH", "/profile"): {"name": "Renamed"},
         ("PUT", "/opening-hours"): {"intervals": []},

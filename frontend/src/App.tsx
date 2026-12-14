@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { api, fetchServiceStatus, type Me, type ServiceStatus } from "./api";
 import { GymSettings } from "./GymSettings";
+import { Members } from "./Members";
 
 const MESSAGES: Record<ServiceStatus, string> = {
   ready: "API and database are ready.",
@@ -82,7 +83,7 @@ function Account() {
   const [loading, setLoading] = useState(true);
   const [sent, setSent] = useState(false);
   const [forgot, setForgot] = useState(false);
-  const [settingsFor, setSettingsFor] = useState("");
+  const [view, setView] = useState<{ gym: string; page: "members" | "settings" }>();
 
   useEffect(() => {
     api
@@ -103,11 +104,11 @@ function Account() {
   if (loading) return <p>Loading…</p>;
 
   if (me) {
-    const open = me.gyms.find((g) => g.tenant.id === settingsFor);
+    const open = me.gyms.find((g) => g.tenant.id === view?.gym);
     const granted = (gym: Me["gyms"][number]) => new Set(gym.roles.flatMap((r) => r.permissions));
     const signOut = () =>
       api.logout().finally(() => {
-        setSettingsFor("");
+        setView(undefined);
         setMe(null);
       });
 
@@ -121,21 +122,38 @@ function Account() {
           {me.gyms.map((gym) => (
             <li key={gym.tenant.id}>
               {gym.tenant.name}: {gym.roles.map((r) => r.role.replace("_", " ")).join(", ")}{" "}
+              {granted(gym).has("member:read") && (
+                <button onClick={() => setView({ gym: gym.tenant.id, page: "members" })}>
+                  Members
+                </button>
+              )}
               {granted(gym).has("branch:configure") && (
-                <button onClick={() => setSettingsFor(gym.tenant.id)}>Settings</button>
+                <button onClick={() => setView({ gym: gym.tenant.id, page: "settings" })}>
+                  Settings
+                </button>
               )}
             </li>
           ))}
         </ul>
         <button onClick={() => void signOut()}>Sign out</button>
-        {open && (
+        {open && view && (
           <>
-            <h2>{open.tenant.name} settings</h2>
-            <GymSettings
-              key={open.tenant.id}
-              gymId={open.tenant.id}
-              can={{ has: (permission) => granted(open).has(permission) }}
-            />
+            <h2>
+              {open.tenant.name} {view.page}
+            </h2>
+            {view.page === "members" ? (
+              <Members
+                key={open.tenant.id}
+                gymId={open.tenant.id}
+                can={{ has: (permission) => granted(open).has(permission) }}
+              />
+            ) : (
+              <GymSettings
+                key={open.tenant.id}
+                gymId={open.tenant.id}
+                can={{ has: (permission) => granted(open).has(permission) }}
+              />
+            )}
           </>
         )}
       </section>

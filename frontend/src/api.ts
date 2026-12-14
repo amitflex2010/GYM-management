@@ -31,12 +31,17 @@ export class ApiError extends Error {
   }
 }
 
+function contentType(body: unknown) {
+  if (body instanceof Blob) return body.type || "application/octet-stream";
+  return "application/json";
+}
+
 /** Calls /api/v1. The session cookie is HttpOnly and sent by the browser. */
 export async function send<T>(method: string, path: string, body?: unknown): Promise<T> {
   const response = await fetch(`/api/v1${path}`, {
     method,
-    headers: body === undefined ? undefined : { "Content-Type": "application/json" },
-    body: body === undefined ? undefined : JSON.stringify(body),
+    headers: body === undefined ? undefined : { "Content-Type": contentType(body) },
+    body: body === undefined || body instanceof Blob ? body : JSON.stringify(body),
   });
   if (response.status === 204 || response.status === 202) return undefined as T;
   const payload = await response.json().catch(() => null);
@@ -46,8 +51,13 @@ export async function send<T>(method: string, path: string, body?: unknown): Pro
       payload?.error?.details?.[0]?.message ?? payload?.error?.message ?? "The API is unreachable.",
     );
   }
-  return payload.data as T;
+  // Paged lists carry their total alongside the items.
+  return (payload.meta ? { items: payload.data, total: payload.meta.total } : payload.data) as T;
 }
+
+/** Sends a file as the raw request body. */
+export const upload = <T>(method: string, path: string, file: Blob) =>
+  send<T>(method, path, file);
 
 const request = <T>(path: string, body?: unknown) =>
   send<T>(body === undefined ? "GET" : "POST", path, body);

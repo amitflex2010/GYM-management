@@ -40,7 +40,12 @@ test("signs in and shows the gyms of the account", async () => {
     email: "owner@example.com",
     full_name: "Olive",
     is_platform_admin: false,
-    gyms: [{ tenant: { id: "1", name: "Iron House" }, roles: [{ role: "gym_owner" }] }],
+    gyms: [
+      {
+        tenant: { id: "1", name: "Iron House" },
+        roles: [{ role: "gym_owner", permissions: ["branch:configure"] }],
+      },
+    ],
   };
   fakeApi({ "/api/v1/auth/login": [200, { data: me }] });
   render(<App />);
@@ -50,7 +55,8 @@ test("signs in and shows the gyms of the account", async () => {
   fill(/password/i, "correct horse battery");
   fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
 
-  expect(await screen.findByText("Iron House: gym owner")).toBeTruthy();
+  expect(await screen.findByText(/Iron House: gym owner/)).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Settings" })).toBeTruthy();
 });
 
 test("shows why sign-in failed", async () => {

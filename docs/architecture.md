@@ -39,6 +39,9 @@ tenant_memberships 1 --- * role_assignments * --- 0..1 branches
 users 1 --- * account_tokens
 ```
 
+`tenants 1 --- *` opening_hours, holidays, operating_policies and lookup_values; each row with a
+`branch_id` references its branch together with the tenant.
+
 An account (`users`) is global. A membership links it to one gym; role assignments apply to the
 whole gym or to one branch. Composite foreign keys make a cross-gym assignment impossible.
 
@@ -71,15 +74,45 @@ a pending gym's owner can accept the invitation and sign in, but sees `tenant_un
 The gym id in the URL is only a selector: the server checks the signed-in account's membership
 on every request. A gym or branch you may not see answers 404.
 
-| Role | Gym and branch read | Create branch | List users | Manage users |
+| Permission | Owner | Admin | Branch admin | Receptionist, trainer, member |
 |---|---|---|---|---|
-| Gym owner | yes | yes | yes | all roles |
-| Gym admin | yes | no | yes | receptionist, trainer, member |
-| Receptionist, trainer, member | yes | no | no | no |
+| Read gym and branch settings | all | all | own branch and gym defaults | own branch(es) and gym defaults |
+| Change gym profile and logo | yes | no | no | no |
+| Create, activate, deactivate branches | yes | no | no | no |
+| Branch details, hours, holidays, rules | all | all | own branch | no |
+| Gym-wide hours, holidays, rules, lists | yes | yes | no | no |
+| List and manage users | all roles | receptionist, trainer, member | no | no |
 
-Creating branches and listing or managing users need a gym-wide role; a branch-only admin has
-read access to that branch. A gym always keeps at least one active owner. Platform
-administrators manage gyms and accounts but cannot read gym data.
+The full profile (including tax id) is readable by owners and gym-wide admins only. A gym always
+keeps at least one active owner. Platform administrators manage gyms and accounts but cannot
+read gym data.
+
+## Gym configuration
+
+* **Profile:** contact details, address, tax id, time zone, currency, locale and first day of the
+  week. The slug never changes. The logo is a PNG, JPEG or WebP of at most 512 KB, checked by
+  content and stored in the database.
+* **Branches:** may override the time zone. The code never changes. Deactivating a branch keeps
+  its data and existing roles, but no new roles can be given there.
+* **Opening hours:** any number of non-overlapping intervals per weekday (0 = Monday), `00:00`
+  to `24:00`. Overnight opening is entered as two intervals. A branch follows the gym schedule
+  until it saves its own; an empty own schedule means closed.
+* **Which hours apply on a date:** branch holiday, then gym holiday, then branch schedule, then
+  gym schedule. `configuration.service.hours_on` is the only implementation; check-in (Sprint 7)
+  and classes (Sprint 9) must use it.
+* **Rules:** branch value, else gym value, else system default. Defaults: check-out not required,
+  repeat check-ins ignored for 60 minutes, no check-in outside hours, no grace days, reminder 7
+  days before expiry. Grace and reminder are gym-wide only. The rules are stored now and enforced
+  by the sprints that use them.
+* **Lists (reference data):** payment methods, class categories, trainer specializations,
+  exercise categories, document types. New gyms start with defaults. Entries are retired, never
+  deleted, so records that use them stay readable.
+
+## Conventions for status and lookup values
+
+* A **status** drives behaviour, so it is a fixed enum in code with a CHECK constraint.
+* A **lookup value** is a gym's own vocabulary, so it lives in `lookup_values`. Other tables
+  reference it by id (with `tenant_id`), and only active values may be chosen for new records.
 
 ## Known limitations
 

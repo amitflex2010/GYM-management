@@ -1,12 +1,24 @@
 """Imports every module's models so that Base.metadata is complete (used by Alembic)."""
 
 from app.modules.access.models import RoleAssignment, TenantMembership
+from app.modules.configuration.models import (
+    Holiday,
+    LookupValue,
+    OpeningHours,
+    OperatingPolicy,
+    TenantLogo,
+)
 from app.modules.identity.models import AccountToken, User, UserSession
 from app.modules.tenants.models import Branch, Tenant
 
 __all__ = [
     "AccountToken",
     "Branch",
+    "Holiday",
+    "LookupValue",
+    "OpeningHours",
+    "OperatingPolicy",
+    "TenantLogo",
     "RoleAssignment",
     "Tenant",
     "TenantMembership",

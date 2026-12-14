@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { api, fetchServiceStatus, type Me, type ServiceStatus } from "./api";
+import { GymSettings } from "./GymSettings";
 
 const MESSAGES: Record<ServiceStatus, string> = {
   ready: "API and database are ready.",
@@ -81,6 +82,7 @@ function Account() {
   const [loading, setLoading] = useState(true);
   const [sent, setSent] = useState(false);
   const [forgot, setForgot] = useState(false);
+  const [settingsFor, setSettingsFor] = useState("");
 
   useEffect(() => {
     api
@@ -101,6 +103,14 @@ function Account() {
   if (loading) return <p>Loading…</p>;
 
   if (me) {
+    const open = me.gyms.find((g) => g.tenant.id === settingsFor);
+    const granted = (gym: Me["gyms"][number]) => new Set(gym.roles.flatMap((r) => r.permissions));
+    const signOut = () =>
+      api.logout().finally(() => {
+        setSettingsFor("");
+        setMe(null);
+      });
+
     return (
       <section>
         <p>
@@ -108,13 +118,26 @@ function Account() {
         </p>
         {me.is_platform_admin && <p>Platform administrator.</p>}
         <ul>
-          {me.gyms.map(({ tenant, roles }) => (
-            <li key={tenant.id}>
-              {tenant.name}: {roles.map((r) => r.role.replace("_", " ")).join(", ")}
+          {me.gyms.map((gym) => (
+            <li key={gym.tenant.id}>
+              {gym.tenant.name}: {gym.roles.map((r) => r.role.replace("_", " ")).join(", ")}{" "}
+              {granted(gym).has("branch:configure") && (
+                <button onClick={() => setSettingsFor(gym.tenant.id)}>Settings</button>
+              )}
             </li>
           ))}
         </ul>
-        <button onClick={() => api.logout().finally(() => setMe(null))}>Sign out</button>
+        <button onClick={() => void signOut()}>Sign out</button>
+        {open && (
+          <>
+            <h2>{open.tenant.name} settings</h2>
+            <GymSettings
+              key={open.tenant.id}
+              gymId={open.tenant.id}
+              can={{ has: (permission) => granted(open).has(permission) }}
+            />
+          </>
+        )}
       </section>
     );
   }

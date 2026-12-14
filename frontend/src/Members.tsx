@@ -3,6 +3,7 @@ import { ApiError, send, upload } from "./api";
 import { MemberVisits } from "./Attendance";
 import { Dues, MemberBilling, Reports } from "./Billing";
 import { Memberships, Renewals } from "./Memberships";
+import { MemberTrainer } from "./Staff";
 import { Section, submit, useAction, useResource, type Can } from "./ui";
 
 interface Branch {
@@ -377,6 +378,13 @@ function Profile(props: {
           onChange={() => void changed()}
         />
       )}
+      <MemberTrainer
+        base={props.base}
+        path={path}
+        branchId={data.home_branch_id}
+        can={props.can}
+        onChange={() => void changed()}
+      />
       {props.can.has("attendance:read") && <MemberVisits path={path} />}
       <h3>Profile</h3>
       <form onSubmit={save}>

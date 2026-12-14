@@ -59,6 +59,10 @@ def a_body(gym) -> dict[tuple[str, str], dict]:
         ("POST", "/membership-plans"): plan,
         ("POST", "/branches/{branch_id}/check-ins"): {"member_id": str(uuid.uuid4())},
         ("POST", "/visits/{visit_id}/cancel"): {"reason": "x"},
+        ("PUT", "/staff/{user_id}"): {},
+        ("PUT", "/staff/{user_id}/shifts"): {"shifts": []},
+        ("PUT", "/members/{member_id}/trainer"): {"trainer_id": str(uuid.uuid4())},
+        ("POST", "/members/{member_id}/trainer/end"): {"reason": "x"},
         ("PUT", "/billing/settings"): {
             "tax_label": "X",
             "tax_rate": "1",

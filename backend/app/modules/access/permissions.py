@@ -40,6 +40,11 @@ class Permission(StrEnum):
     ATTENDANCE_RECORD = "attendance:record"  # check members in and out
     ATTENDANCE_OVERRIDE = "attendance:override"  # admit an ineligible member, fix old visits
 
+    STAFF_READ = "staff:read"  # colleagues, trainers and the weekly rota
+    STAFF_MANAGE = "staff:manage"  # staff profiles and working hours
+    TRAINER_ASSIGN = "trainer:assign"  # give a member a trainer
+    ASSIGNED_MEMBERS_READ = "member:read_assigned"  # a trainer's own members, limited
+
 
 _BASIC = frozenset({Permission.TENANT_READ, Permission.BRANCH_READ})
 
@@ -63,12 +68,16 @@ ROLE_PERMISSIONS: dict[Role, frozenset[Permission]] = {
         Permission.ATTENDANCE_READ,
         Permission.ATTENDANCE_RECORD,
         Permission.ATTENDANCE_OVERRIDE,
+        Permission.STAFF_READ,
+        Permission.STAFF_MANAGE,
+        Permission.TRAINER_ASSIGN,
     },
     Role.RECEPTIONIST: _BASIC
     | {Permission.MEMBER_READ, Permission.MEMBER_MANAGE, Permission.SUBSCRIPTION_MANAGE}
     | {Permission.BILLING_READ, Permission.BILLING_RECORD}
-    | {Permission.ATTENDANCE_READ, Permission.ATTENDANCE_RECORD},
-    Role.TRAINER: _BASIC,
+    | {Permission.ATTENDANCE_READ, Permission.ATTENDANCE_RECORD}
+    | {Permission.STAFF_READ, Permission.TRAINER_ASSIGN},
+    Role.TRAINER: _BASIC | {Permission.ASSIGNED_MEMBERS_READ},
     Role.MEMBER: _BASIC,
 }
 

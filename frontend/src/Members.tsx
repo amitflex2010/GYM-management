@@ -390,6 +390,7 @@ function Profile(props: {
       {props.can.has("attendance:read") && <MemberVisits path={path} />}
       {props.can.has("class:read") && <MemberBookings path={path} />}
       {props.can.has("workout:manage") && <WorkoutsToggle base={props.base} memberId={props.id} />}
+      <ReminderChoice path={path} editable={editable} />
       <h3>Profile</h3>
       <form onSubmit={save}>
         <label>
@@ -570,6 +571,35 @@ function History({ path }: { path: string }) {
         ))}
       </ul>
       {data && data.total > data.items.length && <p>Showing the latest {data.items.length}.</p>}
+    </div>
+  );
+}
+
+/** A member may ask for no reminder emails. */
+function ReminderChoice({ path, editable }: { path: string; editable: boolean }) {
+  const { data, reload } = useResource<{ enabled: boolean; has_email: boolean }>(
+    `${path}/reminders`,
+  );
+  const { run, note } = useAction();
+  if (!data) return null;
+  return (
+    <div>
+      <label>
+        <input
+          type="checkbox"
+          checked={data.enabled}
+          disabled={!editable}
+          onChange={(e) => {
+            const enabled = e.target.checked;
+            void run(async () => {
+              await send("PUT", `${path}/reminders`, { enabled });
+              await reload();
+            });
+          }}
+        />{" "}
+        Email reminders{!data.has_email && " (no email address on file)"}
+      </label>
+      {note}
     </div>
   );
 }

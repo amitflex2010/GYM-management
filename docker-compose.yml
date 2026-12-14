@@ -51,6 +51,13 @@ services:
       # Only the API needs the key; the migration job does not get it.
       GYMFLOW_OPENAI_API_KEY: ${OPENAI_API_KEY:-}
       GYMFLOW_ASSISTANT_MODEL: ${OPENAI_MODEL:-gpt-5.4-mini}
+      GYMFLOW_SMTP_HOST: ${SMTP_HOST:-}
+      GYMFLOW_SMTP_PORT: ${SMTP_PORT:-587}
+      GYMFLOW_SMTP_USER: ${SMTP_USER:-}
+      GYMFLOW_SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      GYMFLOW_SMTP_STARTTLS: ${SMTP_STARTTLS:-true}
+      GYMFLOW_EMAIL_FROM: ${EMAIL_FROM:-}
+      GYMFLOW_AUTOMATION_KEY: ${AUTOMATION_KEY:-}
     command:
       - uvicorn
       - app.main:app
@@ -97,5 +104,46 @@ services:
       timeout: 5s
       retries: 20
 
+  # Schedules the reminders. Start with: docker compose --profile automation up -d
+  n8n:
+    profiles: [automation]
+    image: n8nio/n8n:3.5.6
+    environment:
+      GYMFLOW_API_URL: http://backend:8000
+      GYMFLOW_AUTOMATION_KEY: ${AUTOMATION_KEY:-}
+      # The workflows read the two values above.
+      N8N_BLOCK_ENV_ACCESS_IN_NODE: "false"
+      N8N_DIAGNOSTICS_ENABLED: "false"
+      N8N_SECURE_COOKIE: "false" # served over plain http on this computer only
+    # The repository's workflows are loaded once, so later edits made in n8n are kept.
+    entrypoint:
+      - sh
+      - -c
+      - |
+        if [ ! -f /home/node/.n8n/gymflow-imported ]; then
+          n8n import:workflow --separate --input=/workflows &&
+            n8n publish:workflow --id=gymflow000000001 &&
+            n8n publish:workflow --id=gymflow000000002 &&
+            n8n publish:workflow --id=gymflow000000003 &&
+            touch /home/node/.n8n/gymflow-imported
+        fi
+        exec n8n start
+    ports:
+      - "127.0.0.1:${N8N_HOST_PORT:-5680}:5678"
+    volumes:
+      - n8n-data:/home/node/.n8n
+      - ./n8n/workflows:/workflows:ro
+    depends_on:
+      backend:
+        condition: service_healthy
+
+  # Catches email during development, so none reaches a real person.
+  mailpit:
+    profiles: [automation]
+    image: axllent/mailpit:v1.35.1
+    ports:
+      - "127.0.0.1:${MAILPIT_HOST_PORT:-8027}:8025"
+
 volumes:
+  n8n-data:
   db-data:

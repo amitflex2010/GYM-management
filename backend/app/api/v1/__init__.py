@@ -15,6 +15,7 @@ from app.api.v1 import (
     members,
     memberships,
     meta,
+    notifications,
     platform,
     staff,
     workouts,
@@ -36,5 +37,6 @@ for module in (
     workouts,
     agents,
     assistant,
+    notifications,
 ):
     router.include_router(module.router)

@@ -29,6 +29,15 @@ class Settings(BaseSettings):
     # are sent to OpenAI.
     openai_api_key: SecretStr = SecretStr("")
     assistant_model: str = "gpt-5.4-mini"
+    # Outgoing email. Without a host and a sender nothing is sent.
+    smtp_host: str = ""
+    smtp_port: int = 587
+    smtp_user: str = ""
+    smtp_password: SecretStr = SecretStr("")
+    smtp_starttls: bool = True
+    email_from: str = ""
+    # What the scheduler (n8n) presents to run reminders. Empty: that endpoint is closed.
+    automation_key: SecretStr = SecretStr("")
     session_idle_minutes: int = 120
     session_absolute_hours: int = 12
     invitation_ttl_hours: int = 72

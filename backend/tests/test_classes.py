@@ -109,8 +109,8 @@ class Studio:
         row = self.db.get(ClassSession, uuid.UUID(session))
         start = dt.datetime.now(dt.UTC) - dt.timedelta(**back)
         row.date = start.date()
-        row.starts_minute = min(start.hour * 60 + start.minute, 1380)
-        row.ends_minute = row.starts_minute + 59
+        row.starts_minute = min(start.hour * 60 + start.minute, 1439)
+        row.ends_minute = min(row.starts_minute + 59, 1440)  # a class ends by midnight
         self.db.commit()
 
 

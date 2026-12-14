@@ -12,7 +12,10 @@ export default defineConfig(({ mode }) => {
       host: true,
       port: 5173,
       // Same origin in the browser, so the backend needs no CORS configuration.
-      proxy: { "/api": apiTarget, "/health": apiTarget },
+      proxy: {
+        "/api": { target: apiTarget, changeOrigin: false },
+        "/health": { target: apiTarget, changeOrigin: false },
+      },
       watch: { usePolling: env.VITE_USE_POLLING === "true" },
     },
     test: { environment: "jsdom" },

@@ -11,3 +11,48 @@ export async function fetchServiceStatus(signal?: AbortSignal): Promise<ServiceS
     return "unreachable";
   }
 }
+
+export interface Me {
+  email: string;
+  full_name: string;
+  is_platform_admin: boolean;
+  gyms: { tenant: { id: string; name: string }; roles: { role: string }[] }[];
+}
+
+export class ApiError extends Error {
+  constructor(
+    readonly code: string,
+    message: string,
+  ) {
+    super(message);
+  }
+}
+
+/** Calls /api/v1. The session cookie is HttpOnly and sent by the browser. */
+async function request<T>(path: string, body?: unknown): Promise<T> {
+  const response = await fetch(`/api/v1${path}`, {
+    method: body === undefined ? "GET" : "POST",
+    headers: body === undefined ? undefined : { "Content-Type": "application/json" },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  if (response.status === 204 || response.status === 202) return undefined as T;
+  const payload = await response.json().catch(() => null);
+  if (!response.ok) {
+    throw new ApiError(
+      payload?.error?.code ?? "unreachable",
+      payload?.error?.details?.[0]?.message ?? payload?.error?.message ?? "The API is unreachable.",
+    );
+  }
+  return payload.data as T;
+}
+
+export const api = {
+  me: () => request<Me>("/auth/me"),
+  login: (email: string, password: string) => request<Me>("/auth/login", { email, password }),
+  logout: () => request<void>("/auth/logout", {}),
+  requestReset: (email: string) => request<void>("/auth/password-reset/request", { email }),
+  confirmReset: (token: string, password: string) =>
+    request<void>("/auth/password-reset/confirm", { token, new_password: password }),
+  acceptInvitation: (token: string, password: string | null) =>
+    request<void>("/auth/invitations/accept", { token, password }),
+};

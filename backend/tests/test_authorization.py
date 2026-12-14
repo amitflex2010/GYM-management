@@ -47,6 +47,10 @@ def fill(path: str, **ids) -> str:
         "class_type_id",
         "session_id",
         "booking_id",
+        "exercise_id",
+        "workout_plan_id",
+        "log_id",
+        "measurement_id",
     ):
         path = path.replace(f"{{{name}}}", str(ids.get(name, uuid.uuid4())))
     return path
@@ -85,6 +89,30 @@ def a_body(gym) -> dict[tuple[str, str], dict]:
         ("POST", "/class-sessions/{session_id}/cancel"): {"reason": "x"},
         ("POST", "/class-sessions/{session_id}/bookings"): {"member_id": str(uuid.uuid4())},
         ("POST", "/bookings/{booking_id}/attendance"): {"status": "attended"},
+        ("POST", "/exercises"): {"name": "X"},
+        ("PATCH", "/exercises/{exercise_id}"): {"name": "Y"},
+        ("POST", "/workout-plans"): {
+            "name": "X",
+            "days": [{"name": "A", "items": [{"exercise_id": str(uuid.uuid4())}]}],
+        },
+        ("PUT", "/workout-plans/{workout_plan_id}"): {
+            "name": "X",
+            "days": [{"name": "A", "items": [{"exercise_id": str(uuid.uuid4())}]}],
+        },
+        ("PATCH", "/workout-plans/{workout_plan_id}"): {"is_active": False},
+        ("PUT", "/members/{member_id}/workouts/plan"): {"workout_plan_id": str(uuid.uuid4())},
+        ("POST", "/members/{member_id}/workouts/plan/end"): {"reason": "x"},
+        ("POST", "/members/{member_id}/workouts/logs"): {
+            "assignment_id": str(uuid.uuid4()),
+            "day_number": 1,
+            "performed_on": "2026-01-01",
+        },
+        ("POST", "/members/{member_id}/workouts/logs/{log_id}/cancel"): {"reason": "x"},
+        ("POST", "/members/{member_id}/measurements"): {
+            "measured_on": "2026-01-01",
+            "weight_kg": 70,
+        },
+        ("POST", "/members/{member_id}/measurements/{measurement_id}/cancel"): {"reason": "x"},
         ("PUT", "/billing/settings"): {
             "tax_label": "X",
             "tax_rate": "1",

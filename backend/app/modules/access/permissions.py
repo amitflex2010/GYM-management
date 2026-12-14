@@ -50,6 +50,9 @@ class Permission(StrEnum):
     CLASS_BOOK = "class:book"  # book, cancel and mark attendance
     CLASS_ATTEND_OWN = "class:attend_own"  # a trainer's own classes
 
+    WORKOUT_COACH = "workout:coach"  # plans, and the workouts of assigned members
+    WORKOUT_MANAGE = "workout:manage"  # any plan, and any member's workouts
+
 
 _BASIC = frozenset({Permission.TENANT_READ, Permission.BRANCH_READ})
 
@@ -79,6 +82,7 @@ ROLE_PERMISSIONS: dict[Role, frozenset[Permission]] = {
         Permission.CLASS_READ,
         Permission.CLASS_MANAGE,
         Permission.CLASS_BOOK,
+        Permission.WORKOUT_MANAGE,
     },
     Role.RECEPTIONIST: _BASIC
     | {Permission.MEMBER_READ, Permission.MEMBER_MANAGE, Permission.SUBSCRIPTION_MANAGE}
@@ -86,7 +90,9 @@ ROLE_PERMISSIONS: dict[Role, frozenset[Permission]] = {
     | {Permission.ATTENDANCE_READ, Permission.ATTENDANCE_RECORD}
     | {Permission.STAFF_READ, Permission.TRAINER_ASSIGN}
     | {Permission.CLASS_READ, Permission.CLASS_BOOK},
-    Role.TRAINER: _BASIC | {Permission.ASSIGNED_MEMBERS_READ, Permission.CLASS_ATTEND_OWN},
+    Role.TRAINER: _BASIC
+    | {Permission.ASSIGNED_MEMBERS_READ, Permission.CLASS_ATTEND_OWN}
+    | {Permission.WORKOUT_COACH},
     Role.MEMBER: _BASIC,
 }
 

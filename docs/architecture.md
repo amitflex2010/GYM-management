@@ -47,6 +47,8 @@ members 1 --- * visits * --- 1 branches
 tenant_memberships 1 --- 0..1 staff_profiles; 1 --- * staff_shifts, trainer_assignments
 members 1 --- * trainer_assignments
 class_types 1 --- * class_sessions 1 --- * class_bookings * --- 1 members
+workout_plans 1 --- * workout_plan_versions 1 --- * workout_assignments * --- 1 members
+workout_assignments 1 --- * workout_logs; members 1 --- * body_measurements
 ```
 
 `tenants 1 --- *` opening_hours, holidays, operating_policies and lookup_values; each row with a
@@ -110,6 +112,8 @@ on every request. A gym or branch you may not see answers 404.
 | Schedule and cancel classes | all | all | own branch | no |
 | Book, cancel a booking, mark attendance | all | all | own branch | receptionist: own branch |
 | See own classes and mark attendance | - | - | - | trainer |
+| Exercise library and workout plans | edit any | edit own (gym-wide: any) | no | trainer: edit own |
+| A member's plan, workouts, measurements | all | own branch | no | trainer: assigned members |
 
 Trainers and the member role have no access to member records; trainers have only the limited
 view under Staff and trainers below.
@@ -269,6 +273,22 @@ See [ADR 7](adr/0007-check-in-and-devices.md) for the device boundary.
 * **Class attendance** (attended, no show) is kept on the booking, separate from gym visits. It
   opens 30 minutes before the start; after 7 days only owners and admins change it.
 
+## Workouts
+
+* The **exercise library** and **plans** are shared by the whole gym. Their author, or an owner or
+  gym-wide admin, may change them. Media is a web link; files are not stored.
+* A plan has 1 to 14 days of exercises with sets, reps, time, weight, rest and a note. Changed days
+  make a new **version**; old versions are never edited.
+* A member follows at most one plan, at a fixed version. Staff move them to a newer version or
+  another plan; earlier assignments stay as history.
+* **Recording** a workout: one day of the plan on one date while the member had it, with skipped
+  exercises, effort (1-5) and feedback. **Measurements:** weight, body fat, waist, chest, hips,
+  arm and thigh. Mistakes are removed with a reason, not deleted.
+* These are health-related, so only the member's assigned trainer, and owners and admins at the
+  member's branch, can see them. A new trainer sees the history; the old one loses access.
+* Staff record on the member's behalf. Members see and record their own in the member portal
+  (Sprint 15).
+
 ## Conventions for status and lookup values
 
 * A **status** drives behaviour, so it is a fixed enum in code with a CHECK constraint.
@@ -291,6 +311,8 @@ See [ADR 7](adr/0007-check-in-and-devices.md) for the device boundary.
 * Members cannot book for themselves, and nobody is told about a waitlist place or a cancelled
   class (Sprint 11). No penalty for late cancellation or no-show, and no paid classes.
 * A trainer's classes are compared by clock time, even across branches in different zones.
+* Workout days are not tied to weekdays, so progress shows workouts per week, not against a
+  target.
 * One tax rate per gym. No pro-rata credit is worked out when a plan changes.
 * Memberships sold before Sprint 6 have no invoice until someone creates one.
 * Plan prices have two decimals. Changing the gym's currency re-labels plan prices without

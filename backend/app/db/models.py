@@ -1,6 +1,7 @@
 """Imports every module's models so that Base.metadata is complete (used by Alembic)."""
 
 from app.modules.access.models import RoleAssignment, TenantMembership
+from app.modules.agents.models import AccessToken, PendingAction, ToolCall
 from app.modules.attendance.models import Visit
 from app.modules.billing.models import (
     Allocation,
@@ -71,6 +72,9 @@ __all__ = [
     "PlanVersion",
     "WorkoutLog",
     "WorkoutPlan",
+    "AccessToken",
+    "PendingAction",
+    "ToolCall",
     "User",
     "Visit",
     "UserSession",

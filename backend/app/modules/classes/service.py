@@ -14,6 +14,8 @@ from sqlalchemy.orm import Session
 
 from app.core.errors import AppError, ConflictError, ForbiddenError, NotFoundError
 from app.modules.access.models import TenantMembership
+from app.modules.access.permissions import Permission
+from app.modules.access.service import TenantContext
 from app.modules.classes.models import (
     HOLDS_PLACE,
     Booking,
@@ -138,6 +140,28 @@ def get_session_(session: Session, tenant_id: uuid.UUID, session_id: uuid.UUID) 
     ).one_or_none()
     if found is None:
         raise NotFoundError("Class not found.")
+    return found
+
+
+def visible_session(
+    session: Session,
+    context: TenantContext,
+    session_id: uuid.UUID,
+    permission: Permission,
+) -> ClassSession:
+    """404 unless the person may see the class; 403 if they may see it but not do this.
+    A trainer sees their own classes."""
+    found = get_session_(session, context.tenant.id, session_id)
+    own = found.trainer_id == context.membership.id and context.has(
+        Permission.CLASS_ATTEND_OWN, found.branch_id
+    )
+    if not (own or context.has(Permission.CLASS_READ, found.branch_id)):
+        raise NotFoundError("Class not found.")
+    if permission == Permission.CLASS_ATTEND_OWN:
+        if not (own or context.has(Permission.CLASS_BOOK, found.branch_id)):
+            raise ForbiddenError("You do not have permission to do this.")
+    elif not context.has(permission, found.branch_id):
+        raise ForbiddenError("You do not have permission to do this.")
     return found
 
 
@@ -457,8 +481,11 @@ def book(
     session_id: uuid.UUID,
     member_id: uuid.UUID,
     actor: members.Actor,
+    *,
+    preview: bool = False,
 ) -> Booking:
-    """Takes a place, or joins the waitlist when the class is full."""
+    """Takes a place, or joins the waitlist when the class is full. With `preview`, applies
+    every rule and returns what would happen, saving nothing."""
     tenant = _lock(session, tenant_id)
     found = get_session_(session, tenant_id, session_id)
     branch = tenants.get_branch(session, tenant_id, found.branch_id)
@@ -511,6 +538,9 @@ def book(
         queued_at=now(),
         booked_by_name=actor.name,
     )
+    if preview:
+        session.rollback()
+        return booking
     session.add(booking)
     session.commit()
     return booking
@@ -559,6 +589,8 @@ def cancel_booking(
     booking_id: uuid.UUID,
     actor: members.Actor,
     reason: str | None,
+    *,
+    preview: bool = False,
 ) -> Booking:
     """Possible until the class starts. Inside the cut-off it is recorded as late."""
     tenant = _lock(session, tenant_id)
@@ -572,6 +604,10 @@ def cancel_booking(
         raise ConflictError("The class has started.", code="class_started")
     cutoff = dt.timedelta(minutes=get_settings(session, tenant_id)["cancel_cutoff_minutes"])
     booking.late_cancel = booking.status == BookingStatus.BOOKED and now() > starts - cutoff
+    if preview:
+        session.expunge(booking)  # keep what it would be, save nothing
+        session.rollback()
+        return booking
     _mark_cancelled(booking, actor, reason)
     session.flush()
     _promote(session, tenant, branch, found)

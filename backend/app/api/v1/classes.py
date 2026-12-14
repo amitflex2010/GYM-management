@@ -97,28 +97,6 @@ def _sessions_out(
     return result
 
 
-def _visible(
-    db: DbSession,
-    context: access.TenantContext,
-    session_id: uuid.UUID,
-    permission: Permission,
-) -> ClassSession:
-    """404 unless the person may see the class; 403 if they may see it but not do this.
-    A trainer sees their own classes."""
-    found = classes.get_session_(db, context.tenant.id, session_id)
-    own = found.trainer_id == context.membership.id and context.has(
-        Permission.CLASS_ATTEND_OWN, found.branch_id
-    )
-    if not (own or context.has(Permission.CLASS_READ, found.branch_id)):
-        raise NotFoundError("Class not found.")
-    if permission == Permission.CLASS_ATTEND_OWN:
-        if not (own or context.has(Permission.CLASS_BOOK, found.branch_id)):
-            raise ForbiddenError("You do not have permission to do this.")
-    elif not context.has(permission, found.branch_id):
-        raise ForbiddenError("You do not have permission to do this.")
-    return found
-
-
 def _require_branch(
     db: DbSession, context: access.TenantContext, branch_id: uuid.UUID, permission: Permission
 ) -> None:
@@ -221,7 +199,7 @@ def schedule(branch_id: uuid.UUID, body: ScheduleIn, context: Manage, db: DbSess
 
 @router.patch("/class-sessions/{session_id}", response_model=DataResponse[SessionOut])
 def update_session(session_id: uuid.UUID, body: SessionPatchIn, context: Manage, db: DbSession):
-    _visible(db, context, session_id, Permission.CLASS_MANAGE)
+    classes.visible_session(db, context, session_id, Permission.CLASS_MANAGE)
     changes = body.model_dump(exclude_unset=True)
     found = classes.update_session(db, context.tenant.id, session_id, changes)
     return DataResponse(data=_sessions_out(db, context, [found])[0])
@@ -229,7 +207,7 @@ def update_session(session_id: uuid.UUID, body: SessionPatchIn, context: Manage,
 
 @router.post("/class-sessions/{session_id}/cancel", response_model=DataResponse[SessionOut])
 def cancel_session(session_id: uuid.UUID, body: CancelSessionIn, context: Manage, db: DbSession):
-    _visible(db, context, session_id, Permission.CLASS_MANAGE)
+    classes.visible_session(db, context, session_id, Permission.CLASS_MANAGE)
     classes.cancel_sessions(
         db, context.tenant.id, session_id, body.reason, _actor(context), later=body.later
     )
@@ -268,7 +246,7 @@ def _roster(
 
 @router.get("/class-sessions/{session_id}", response_model=DataResponse[RosterOut])
 def get_roster(session_id: uuid.UUID, context: AnyStaff, db: DbSession):
-    found = _visible(db, context, session_id, Permission.CLASS_ATTEND_OWN)
+    found = classes.visible_session(db, context, session_id, Permission.CLASS_ATTEND_OWN)
     return _roster(db, context, found)
 
 
@@ -282,7 +260,7 @@ def find_members(
     db: DbSession,
     q: Annotated[str, Query(min_length=2, max_length=100)],
 ):
-    found = _visible(db, context, session_id, Permission.CLASS_BOOK)
+    found = classes.visible_session(db, context, session_id, Permission.CLASS_BOOK)
     tenant = context.tenant
     branch = tenants.get_branch(db, tenant.id, found.branch_id)
     scope = context.branch_scope(Permission.MEMBER_READ)
@@ -305,7 +283,7 @@ def find_members(
     response_model=DataResponse[RosterOut],
 )
 def book(session_id: uuid.UUID, body: BookIn, context: Book, db: DbSession):
-    _visible(db, context, session_id, Permission.CLASS_BOOK)
+    classes.visible_session(db, context, session_id, Permission.CLASS_BOOK)
     classes.book(db, context.tenant.id, session_id, body.member_id, _actor(context))
     return _roster(db, context, classes.get_session_(db, context.tenant.id, session_id))
 
@@ -317,7 +295,7 @@ def _booking(
     permission: Permission,
 ) -> tuple[Booking, ClassSession]:
     booking = classes.get_booking(db, context.tenant.id, booking_id)
-    return booking, _visible(db, context, booking.session_id, permission)
+    return booking, classes.visible_session(db, context, booking.session_id, permission)
 
 
 @router.post("/bookings/{booking_id}/cancel", response_model=DataResponse[RosterOut])

@@ -213,6 +213,7 @@ def change_password(
         raise AppError("The current password is incorrect.", code="invalid_current_password")
     user_id = user.id
     user.password_hash = hash_password(new)
+    user.credentials_changed_at = now()
     revoke_sessions(session, user_id, keep=current_session.id)
     revoke_tokens(session, TokenPurpose.PASSWORD_RESET, user_id=user_id)
     session.commit()
@@ -241,6 +242,7 @@ def confirm_password_reset(session: Session, token: str, new_password: str) -> N
         raise invalid_link()
     user_id = user.id
     user.password_hash = hash_password(new_password)
+    user.credentials_changed_at = now()
     user.failed_login_count = 0
     user.locked_until = None
     revoke_sessions(session, user_id)

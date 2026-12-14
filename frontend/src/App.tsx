@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
+import { AiAccess } from "./AiAccess";
 import { api, fetchServiceStatus, type Me, type ServiceStatus } from "./api";
 import { Attendance } from "./Attendance";
 import { Classes } from "./Classes";
@@ -88,7 +89,7 @@ function Account() {
   const [loading, setLoading] = useState(true);
   const [sent, setSent] = useState(false);
   const [forgot, setForgot] = useState(false);
-  const [view, setView] = useState<{ gym: string; page: "attendance" | "classes" | "workouts" | "members" | "staff" | "settings" }>();
+  const [view, setView] = useState<{ gym: string; page: "attendance" | "classes" | "workouts" | "members" | "staff" | "settings" | "AI access" }>();
   const [administering, setAdministering] = useState(false);
 
   useEffect(() => {
@@ -165,6 +166,11 @@ function Account() {
                   Staff
                 </button>
               )}
+              {gym.roles.some((r) => r.role !== "member") && (
+                <button onClick={() => setView({ gym: gym.tenant.id, page: "AI access" })}>
+                  AI access
+                </button>
+              )}
               {granted(gym).has("branch:configure") && (
                 <button onClick={() => setView({ gym: gym.tenant.id, page: "settings" })}>
                   Settings
@@ -197,6 +203,8 @@ function Account() {
                   isTrainer: isTrainer(open),
                 }}
               />
+            ) : view.page === "AI access" ? (
+              <AiAccess key={open.tenant.id} gymId={open.tenant.id} />
             ) : view.page === "workouts" ? (
               <Workouts key={open.tenant.id} gymId={open.tenant.id} isTrainer={isTrainer(open)} />
             ) : view.page === "staff" ? (

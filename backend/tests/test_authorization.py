@@ -51,6 +51,7 @@ def fill(path: str, **ids) -> str:
         "workout_plan_id",
         "log_id",
         "measurement_id",
+        "token_id",
     ):
         path = path.replace(f"{{{name}}}", str(ids.get(name, uuid.uuid4())))
     return path
@@ -113,6 +114,7 @@ def a_body(gym) -> dict[tuple[str, str], dict]:
             "weight_kg": 70,
         },
         ("POST", "/members/{member_id}/measurements/{measurement_id}/cancel"): {"reason": "x"},
+        ("POST", "/agent-tokens"): {"name": "X"},
         ("PUT", "/billing/settings"): {
             "tax_label": "X",
             "tax_rate": "1",

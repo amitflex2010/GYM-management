@@ -34,6 +34,8 @@ class User(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     password_hash: Mapped[str | None] = mapped_column(String(255))
     is_platform_admin: Mapped[bool] = mapped_column(server_default="false")
     status: Mapped[str] = mapped_column(String(20), server_default=UserStatus.ACTIVE)
+    # Access tokens issued before this stop working.
+    credentials_changed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     failed_login_count: Mapped[int] = mapped_column(server_default="0")
     locked_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 

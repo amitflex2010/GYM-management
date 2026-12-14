@@ -43,6 +43,7 @@ membership_plans 1 --- * subscriptions * --- 1 members
 subscriptions 1 --- * subscription_freezes; 1 --- 0..1 live invoice
 invoices 1 --- * invoice_lines, credit_notes; payments 1 --- * refunds
 payments * --- * invoices (through allocations)
+members 1 --- * visits * --- 1 branches
 ```
 
 `tenants 1 --- *` opening_hours, holidays, operating_policies and lookup_values; each row with a
@@ -96,6 +97,8 @@ on every request. A gym or branch you may not see answers 404.
 | See invoices and dues, take payments, raise charges | all | all | own branch | receptionist: own branch |
 | Void, credit, refund, discount, financial reports | all | all | own branch | no |
 | Tax settings | all | all | no | no |
+| Check in and out, see attendance | all | all | own branch | receptionist: own branch |
+| Admit an ineligible member, cancel an earlier day's check-in | all | all | own branch | no |
 
 Trainers and the member role have no access to member records yet; trainers get access to
 assigned members in Sprint 8.
@@ -203,6 +206,23 @@ See [ADR 6](adr/0006-append-only-billing.md) for why records are only ever added
 * **Reports** cover a period of up to a year: collected, refunded, invoiced, credited, by method,
   plus what is outstanding now. Dues are listed by member.
 
+## Attendance
+
+See [ADR 7](adr/0007-check-in-and-devices.md) for the device boundary.
+
+* **Allowed in:** an active member whose membership is active (or lapsed within the grace days),
+  is valid at this branch, and while the branch is open. A branch with no opening hours entered
+  is not restricted by time. Otherwise the check-in is refused with the reason.
+* **Override:** an owner or admin may admit a refused member with a reason, which stays on the
+  visit. Suspended and archived members cannot be admitted.
+* **Repeats:** a second check-in at the same branch within the repeat window (default 60 minutes)
+  returns the first visit, unless the member has checked out since. Concurrent requests are
+  serialised by the gym lock.
+* **Check-out** is optional and possible for 24 hours. A forgotten one stays empty.
+* **Visitors:** the desk searches its own branches' members freely and finds others only by exact
+  member number or phone number. A visit belongs to the branch where it happened.
+* **Counts** are calculated from visits, by the branch's local date; cancelled ones are left out.
+
 ## Conventions for status and lookup values
 
 * A **status** drives behaviour, so it is a fixed enum in code with a CHECK constraint.
@@ -225,8 +245,9 @@ See [ADR 6](adr/0006-append-only-billing.md) for why records are only ever added
 * Plan prices have two decimals. Changing the gym's currency re-labels plan prices without
   converting them; sold subscriptions keep their currency.
 * A phone registered before the gym's country was set may not match its international form.
-* A member visiting another branch is invisible to that branch's staff; check-in (Sprint 7)
-  needs a lookup for this.
+* A member visiting another branch is visible to its desk only through the check-in search.
+* The check-out required rule is stored but nothing enforces it; there is no automatic
+  check-out. Refused check-ins are not recorded.
 * Uploaded files are not virus-scanned.
 * These are to be reviewed before release (Sprint 16).
 

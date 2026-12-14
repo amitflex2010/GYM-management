@@ -3,8 +3,28 @@
 from fastapi import APIRouter, Depends
 
 from app.api.deps import reject_cross_site_requests
-from app.api.v1 import auth, billing, configuration, gyms, members, memberships, meta, platform
+from app.api.v1 import (
+    attendance,
+    auth,
+    billing,
+    configuration,
+    gyms,
+    members,
+    memberships,
+    meta,
+    platform,
+)
 
 router = APIRouter(prefix="/api/v1", dependencies=[Depends(reject_cross_site_requests)])
-for module in (meta, auth, platform, gyms, configuration, members, memberships, billing):
+for module in (
+    meta,
+    auth,
+    platform,
+    gyms,
+    configuration,
+    members,
+    memberships,
+    billing,
+    attendance,
+):
     router.include_router(module.router)

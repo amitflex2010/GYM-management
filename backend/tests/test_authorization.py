@@ -43,6 +43,7 @@ def fill(path: str, **ids) -> str:
         "subscription_id",
         "invoice_id",
         "payment_id",
+        "visit_id",
     ):
         path = path.replace(f"{{{name}}}", str(ids.get(name, uuid.uuid4())))
     return path
@@ -56,6 +57,8 @@ def a_body(gym) -> dict[tuple[str, str], dict]:
     return {
         ("POST", "/branches"): {"name": "East", "code": "EAST"},
         ("POST", "/membership-plans"): plan,
+        ("POST", "/branches/{branch_id}/check-ins"): {"member_id": str(uuid.uuid4())},
+        ("POST", "/visits/{visit_id}/cancel"): {"reason": "x"},
         ("PUT", "/billing/settings"): {
             "tax_label": "X",
             "tax_rate": "1",

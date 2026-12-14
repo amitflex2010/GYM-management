@@ -386,7 +386,7 @@ function PaymentRow(props: {
   );
 }
 
-function Pages(props: { page: number; total: number; set: (page: number) => void }) {
+export function Pages(props: { page: number; total: number; set: (page: number) => void }) {
   const pages = Math.max(1, Math.ceil(props.total / 20));
   if (pages === 1) return null;
   return (

@@ -36,6 +36,8 @@ function contentType(body: unknown) {
   return "application/json";
 }
 
+export const SIGNED_OUT = "gymflow:signed-out";
+
 /** Calls /api/v1. The session cookie is HttpOnly and sent by the browser. */
 export async function send<T>(method: string, path: string, body?: unknown): Promise<T> {
   const response = await fetch(`/api/v1${path}`, {
@@ -46,6 +48,10 @@ export async function send<T>(method: string, path: string, body?: unknown): Pro
   if (response.status === 204 || response.status === 202) return undefined as T;
   const payload = await response.json().catch(() => null);
   if (!response.ok) {
+    // The session ran out or was ended elsewhere: the app goes back to the sign-in screen.
+    if (response.status === 401 && payload?.error?.code === "not_authenticated") {
+      window.dispatchEvent(new Event(SIGNED_OUT));
+    }
     throw new ApiError(
       payload?.error?.code ?? "unreachable",
       payload?.error?.details?.[0]?.message ?? payload?.error?.message ?? "The API is unreachable.",

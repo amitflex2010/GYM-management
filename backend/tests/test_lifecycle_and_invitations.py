@@ -44,6 +44,11 @@ def test_onboarding_a_gym_from_creation_to_first_use(platform_admin, anonymous, 
     assert platform_admin.post(f"{TENANTS}/{tenant_id}/activate").status_code == 200
     assert owner.get(f"/api/v1/tenants/{tenant_id}").status_code == 200
 
+    # There is somewhere to register members from the start: one branch, named after the gym.
+    branches = owner.get(f"/api/v1/tenants/{tenant_id}/branches").json()["data"]
+    first = [(b["name"], b["code"], b["status"]) for b in branches]
+    assert first == [("New Gym", "MAIN", "active")]
+
 
 def test_suspension_blocks_access_and_reactivation_restores_it(platform_admin, sign_in, gym):
     owner = sign_in(gym.email("owner"))

@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { send } from "./api";
 import { Pages } from "./Billing";
-import { Section, submit, useAction, useResource, type Can } from "./ui";
+import { BranchPicker, Section, submit, useAction, useResource, type Can } from "./ui";
 
 interface Branch {
   id: string;
@@ -441,17 +441,11 @@ function Shifts(props: {
               size={5}
               onChange={(e) => edit(i, { ends: e.target.value })}
             />
-            <select
-              aria-label="Branch"
+            <BranchPicker
+              branches={props.branches}
               value={row.branch_id}
-              onChange={(e) => edit(i, { branch_id: e.target.value })}
-            >
-              {props.branches.map((b) => (
-                <option key={b.id} value={b.id}>
-                  {b.name}
-                </option>
-              ))}
-            </select>
+              onChange={(id) => edit(i, { branch_id: id })}
+            />
             <button type="button" onClick={() => setRows(rows.filter((_, n) => n !== i))}>
               Remove
             </button>
@@ -555,16 +549,7 @@ function Rota({ base, branches }: { base: string; branches: Branch[] }) {
 
   return (
     <Section title="Weekly rota">
-      <label>
-        Branch{" "}
-        <select value={branchId} onChange={(e) => setChosen(e.target.value)}>
-          {branches.map((b) => (
-            <option key={b.id} value={b.id}>
-              {b.name}
-            </option>
-          ))}
-        </select>
-      </label>
+      <BranchPicker branches={branches} value={branchId} onChange={setChosen} />
       {branchId && <RotaList key={branchId} path={`${base}/branches/${branchId}/schedule`} />}
     </Section>
   );

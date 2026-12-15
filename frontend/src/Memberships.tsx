@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { send } from "./api";
 import { lasts, type Plan } from "./Plans";
-import { Section, submit, useAction, useResource, type Can } from "./ui";
+import { Chip, Section, submit, useAction, useResource, type Can } from "./ui";
 
 interface Subscription {
   id: string;
@@ -295,14 +295,38 @@ export function Renewals(props: {
       </label>
       {list.error && <p role="alert">{list.error}</p>}
       {list.data && <p>{list.data.total} members</p>}
-      <ul>
-        {list.data?.items.map((r) => (
-          <li key={r.member_id}>
-            <button onClick={() => props.onOpen(r.member_id)}>{r.member_code}</button> {r.full_name}{" "}
-            — {r.phone} — {r.plan_name}, {view === "upcoming" ? "ends" : "ended"} {r.end_date}
-          </li>
-        ))}
-      </ul>
+      {!!list.data?.items.length && (
+        <div className="table-scroll">
+          <table>
+            <thead>
+              <tr>
+                <th>Number</th>
+                <th>Name</th>
+                <th>Phone</th>
+                <th>Plan</th>
+                <th>{view === "upcoming" ? "Ends" : "Ended"}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {list.data.items.map((r) => (
+                <tr key={r.member_id}>
+                  <td>
+                    <button className="link" onClick={() => props.onOpen(r.member_id)}>
+                      {r.member_code}
+                    </button>
+                  </td>
+                  <td>{r.full_name}</td>
+                  <td>{r.phone}</td>
+                  <td>{r.plan_name}</td>
+                  <td>
+                    <Chip tone={view === "upcoming" ? "warn" : "bad"}>{r.end_date}</Chip>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
       {pages > 1 && (
         <p>
           <button disabled={page <= 1} onClick={() => setPage(page - 1)}>

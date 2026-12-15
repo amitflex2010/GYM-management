@@ -5,8 +5,9 @@ import { Dues, MemberBilling, Reports } from "./Billing";
 import { MemberBookings } from "./Classes";
 import { MemberWorkouts } from "./Workouts";
 import { Memberships, Renewals } from "./Memberships";
+import { href } from "./route";
 import { MemberTrainer } from "./Staff";
-import { Section, submit, useAction, useResource, type Can } from "./ui";
+import { BranchPicker, Chip, Loading, Section, submit, useAction, useResource, type Can } from "./ui";
 
 interface Branch {
   id: string;
@@ -41,6 +42,13 @@ interface Document {
   size_bytes: number;
 }
 
+const TONE: Record<Status, "good" | "warn" | "bad" | undefined> = {
+  prospect: undefined,
+  active: "good",
+  inactive: "warn",
+  suspended: "bad",
+  archived: undefined,
+};
 const STATUSES: Status[] = ["prospect", "active", "inactive", "suspended", "archived"];
 // Mirrors the server's rules, only to offer sensible buttons; the server decides.
 const NEXT: Record<Status, Status[]> = {
@@ -67,13 +75,24 @@ const FIELDS: [string, string, string?][] = [
 const REQUIRED = ["full_name", "phone"];
 const PAGE_SIZE = 20;
 
-export function Members({ gymId, can }: { gymId: string; can: Can }) {
+export function Members(props: {
+  gymId: string;
+  can: Can;
+  initial?: "renewals" | "dues" | "reports";
+  open?: string; // a member to show straight away
+}) {
+  const { gymId, can, initial } = props;
+  /** Leaves a list: to the Members screen's own address if it was reached directly. */
+  const leave = (close: () => void) => () =>
+    initial ? (window.location.hash = href(gymId, "members")) : close();
   const base = `/tenants/${gymId}`;
   const branches = useResource<Branch[]>(`${base}/branches`);
-  const [selected, setSelected] = useState("");
+  const [selected, setSelected] = useState(props.open ?? "");
   const [adding, setAdding] = useState(false);
-  const [renewals, setRenewals] = useState(false);
-  const [money, setMoney] = useState<"dues" | "reports">();
+  const [renewals, setRenewals] = useState(initial === "renewals");
+  const [money, setMoney] = useState<"dues" | "reports" | undefined>(
+    initial === "renewals" ? undefined : initial,
+  );
 
   if (selected) {
     return (
@@ -99,13 +118,13 @@ export function Members({ gymId, can }: { gymId: string; can: Can }) {
     );
   }
   if (money === "dues") {
-    return <Dues base={base} onOpen={setSelected} onBack={() => setMoney(undefined)} />;
+    return <Dues base={base} onOpen={setSelected} onBack={leave(() => setMoney(undefined))} />;
   }
   if (money === "reports") {
-    return <Reports base={base} onBack={() => setMoney(undefined)} />;
+    return <Reports base={base} onBack={leave(() => setMoney(undefined))} />;
   }
   if (renewals) {
-    return <Renewals base={base} onOpen={setSelected} onBack={() => setRenewals(false)} />;
+    return <Renewals base={base} onOpen={setSelected} onBack={leave(() => setRenewals(false))} />;
   }
   return (
     <List
@@ -165,17 +184,21 @@ function List(props: {
           ))}
         </select>
       </label>
-      <label>
-        Home branch{" "}
-        <select value={filters.branch_id} onChange={(e) => change("branch_id", e.target.value)}>
-          <option value="">all</option>
-          {props.branches.map((b) => (
-            <option key={b.id} value={b.id}>
-              {b.name}
-            </option>
-          ))}
-        </select>
-      </label>
+      {props.branches.length > 1 ? (
+        <label>
+          Home branch{" "}
+          <select value={filters.branch_id} onChange={(e) => change("branch_id", e.target.value)}>
+            <option value="">all</option>
+            {props.branches.map((b) => (
+              <option key={b.id} value={b.id}>
+                {b.name}
+              </option>
+            ))}
+          </select>
+        </label>
+      ) : (
+        <BranchPicker label="Home branch" branches={props.branches} value="" onChange={() => {}} />
+      )}
       <label>
         Sort by{" "}
         <select value={filters.sort} onChange={(e) => change("sort", e.target.value)}>
@@ -186,14 +209,38 @@ function List(props: {
       </label>
       {error && <p role="alert">{error}</p>}
       {data && <p>{data.total} members</p>}
-      <ul>
-        {data?.items.map((m) => (
-          <li key={m.id}>
-            <button onClick={() => props.onOpen(m.id)}>{m.code}</button> {m.full_name} — {m.phone} (
-            {m.status})
-          </li>
-        ))}
-      </ul>
+      {!data && !error && <Loading label="Loading members" />}
+      {!!data?.items.length && (
+        <div className="table-scroll">
+          <table>
+            <thead>
+              <tr>
+                <th>Number</th>
+                <th>Name</th>
+                <th>Phone</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody>
+              {data.items.map((m) => (
+                <tr key={m.id}>
+                  <td>
+                    <button className="link" onClick={() => props.onOpen(m.id)}>
+                      {m.code}
+                    </button>
+                  </td>
+                  <td>{m.full_name}</td>
+                  <td>{m.phone}</td>
+                  <td>
+                    <Chip tone={TONE[m.status]}>{m.status}</Chip>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      {data?.total === 0 && <p className="empty">No member matches. Change the search or filters.</p>}
       {pages > 1 && (
         <p>
           <button disabled={page <= 1} onClick={() => setPage(page - 1)}>
@@ -269,16 +316,7 @@ function Register(props: {
       <button onClick={() => props.onDone("")}>Cancel</button>
       {props.branches.length === 0 && <p>Add an active branch in Settings first.</p>}
       <form onSubmit={save}>
-        <label>
-          Home branch{" "}
-          <select name="home_branch_id" required>
-            {props.branches.map((b) => (
-              <option key={b.id} value={b.id}>
-                {b.name}
-              </option>
-            ))}
-          </select>
-        </label>
+        <HomeBranch branches={props.branches} />
         <label>
           Start as{" "}
           <select name="status" defaultValue="active">
@@ -287,7 +325,7 @@ function Register(props: {
           </select>
         </label>
         <Fields />
-        <button>Register</button>
+        <button disabled={!props.branches.length}>Register</button>
       </form>
       {error && <p role="alert">{error}</p>}
       {duplicate && (
@@ -296,6 +334,41 @@ function Register(props: {
         </button>
       )}
     </Section>
+  );
+}
+
+/** A member's branch: chosen when there is more than one, otherwise simply shown and sent. */
+function HomeBranch(props: { branches: Branch[]; value?: string; disabled?: boolean }) {
+  if (props.branches.length > 1) {
+    return (
+      <label>
+        Home branch{" "}
+        <select
+          key={props.branches.length}
+          name="home_branch_id"
+          defaultValue={props.value}
+          disabled={props.disabled}
+          required
+        >
+          {props.branches.map((b) => (
+            <option key={b.id} value={b.id}>
+              {b.name}
+            </option>
+          ))}
+        </select>
+      </label>
+    );
+  }
+  return (
+    <>
+      <input
+        type="hidden"
+        name="home_branch_id"
+        value={props.value ?? props.branches[0]?.id ?? ""}
+        disabled={props.disabled}
+      />
+      <BranchPicker label="Home branch" branches={props.branches} value="" onChange={() => {}} />
+    </>
   );
 }
 
@@ -393,21 +466,11 @@ function Profile(props: {
       <ReminderChoice path={path} editable={editable} />
       <h3>Profile</h3>
       <form onSubmit={save}>
-        <label>
-          Home branch{" "}
-          <select
-            key={props.branches.length}
-            name="home_branch_id"
-            defaultValue={data.home_branch_id}
-            disabled={!editable}
-          >
-            {props.branches.map((b) => (
-              <option key={b.id} value={b.id}>
-                {b.name}
-              </option>
-            ))}
-          </select>
-        </label>
+        <HomeBranch
+          branches={props.branches}
+          value={data.home_branch_id}
+          disabled={!editable}
+        />
         <Fields values={data} disabled={!editable} />
         {editable && <button>Save member</button>}
       </form>

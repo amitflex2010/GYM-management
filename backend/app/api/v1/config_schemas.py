@@ -114,6 +114,14 @@ class ContactAddressOut(Output):
     country_code: str | None
 
 
+class RegionalOut(Output):
+    """How this gym reads dates and money. Nothing else from the profile."""
+
+    timezone: str
+    currency: str
+    locale: str
+
+
 class ProfileOut(ContactAddressOut):
     name: str
     slug: str

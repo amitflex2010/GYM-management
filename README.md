@@ -2,7 +2,7 @@
 
 Multi-tenant gym management SaaS. The plan is in
 [GymFlow_End_to_End_Sprint_Roadmap.md](GymFlow_End_to_End_Sprint_Roadmap.md).
-Current state: **Sprint 15 (member portal)**. Payments and check-ins are recorded by staff; there
+Current state: **Sprint 16 (release candidate)**. Payments and check-ins are recorded by staff; there
 is no payment gateway and no access devices. Members sign in to see their own information. Email
 needs setting up first.
 
@@ -85,6 +85,14 @@ member needs an email address; they get a link to choose a password (the same li
 invitations) and **Remove access** ends it. The portal never takes a member id from the address:
 the member is found from the signed-in account, so there is no one else's record to ask for. The
 AI assistant is not offered to members yet.
+
+## Deploying and operating
+
+[docs/operations.md](docs/operations.md) covers deployment (`docker-compose.prod.yml`), updates,
+rollback, backup and restore, health checks and incidents.
+[docs/security-review.md](docs/security-review.md), [docs/release-notes.md](docs/release-notes.md)
+(known limitations and the sign-off checklist) and [docs/user-guide.md](docs/user-guide.md) finish
+the set. `scripts/check.sh` runs every check; `scripts/loadcheck.py` is a small load test.
 
 ## Everyday commands
 

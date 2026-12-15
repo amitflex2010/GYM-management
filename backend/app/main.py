@@ -37,7 +37,7 @@ def create_app() -> FastAPI:
         redoc_url=None,
         openapi_url="/openapi.json" if docs_enabled else None,
     )
-    app.add_middleware(RequestContextMiddleware)
+    app.add_middleware(RequestContextMiddleware, hsts=settings.environment == "production")
     register_error_handlers(app)
     app.include_router(health.router)
     app.include_router(v1.router)

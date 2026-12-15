@@ -27,6 +27,7 @@ from app.api.v1.config_schemas import (
     OpenPeriod,
     ProfileIn,
     ProfileOut,
+    RegionalOut,
     ScheduleIn,
     ScheduleOut,
     UpdateBranchIn,
@@ -83,6 +84,12 @@ def _branch_out(branch: Branch) -> DataResponse[BranchOut]:
 @router.get("/profile", response_model=DataResponse[ProfileOut])
 def get_profile(context: GymConfig):
     return DataResponse(data=ProfileOut.model_validate(context.tenant))
+
+
+@router.get("/regional", response_model=DataResponse[RegionalOut])
+def get_regional(context: ReadBranches):
+    """For every role: screens need the gym's time zone and currency, not its profile."""
+    return DataResponse(data=RegionalOut.model_validate(context.tenant))
 
 
 @router.patch("/profile", response_model=DataResponse[ProfileOut])

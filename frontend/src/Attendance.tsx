@@ -1,7 +1,7 @@
 import { useRef, useState } from "react";
 import { send } from "./api";
 import { Pages } from "./Billing";
-import { Section, submit, useResource, type Can } from "./ui";
+import { BranchPicker, Section, submit, useResource, type Can } from "./ui";
 
 interface Branch {
   id: string;
@@ -53,16 +53,8 @@ export function Attendance({ gymId, can }: { gymId: string; can: Can }) {
   return (
     <div>
       {branches.error && <p role="alert">{branches.error}</p>}
-      <label>
-        Branch{" "}
-        <select value={branchId} onChange={(e) => setChosen(e.target.value)}>
-          {open.map((b) => (
-            <option key={b.id} value={b.id}>
-              {b.name}
-            </option>
-          ))}
-        </select>
-      </label>
+      <BranchPicker branches={branches.data ? open : undefined} value={branchId} onChange={setChosen} />
+      {branches.data && !open.length && <p className="empty">Add a branch under Settings first.</p>}
       {branchId && (
         <>
           {can.has("attendance:record") && (

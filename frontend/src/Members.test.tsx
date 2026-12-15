@@ -60,7 +60,7 @@ test("a likely duplicate can be registered after confirming", async () => {
   });
   render(<Members gymId="g1" can={permissions("member:read", "member:manage")} />);
   fireEvent.click(await screen.findByRole("button", { name: "Register member" }));
-  await screen.findByRole("option", { name: "North" });
+  await screen.findByText("North"); // one branch: shown, not offered
 
   fireEvent.change(screen.getByLabelText("Full name"), { target: { value: "Asha Rao" } });
   fireEvent.change(screen.getByLabelText("Phone"), { target: { value: "9876543210" } });

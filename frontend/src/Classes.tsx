@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { send } from "./api";
 import { Pages } from "./Billing";
-import { Section, submit, useAction, useResource, type Can } from "./ui";
+import { BranchPicker, Section, submit, useAction, useResource, type Can } from "./ui";
 
 interface Branch {
   id: string;
@@ -169,16 +169,8 @@ function Timetable(props: { base: string; viewer: ClassViewer; open: (id: string
     <>
       <Section title="Timetable">
         {branches.error && <p role="alert">{branches.error}</p>}
-        <label>
-          Branch{" "}
-          <select value={branchId} onChange={(e) => setChosen(e.target.value)}>
-            {open.map((b) => (
-              <option key={b.id} value={b.id}>
-                {b.name}
-              </option>
-            ))}
-          </select>
-        </label>
+        <BranchPicker branches={branches.data ? open : undefined} value={branchId} onChange={setChosen} />
+        {branches.data && !open.length && <p className="empty">Add a branch under Settings first.</p>}
         <button onClick={() => setFirst(addDays(first, -7))}>Earlier week</button>
         <label>
           Week from{" "}

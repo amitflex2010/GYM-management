@@ -55,8 +55,9 @@ test("signs in and shows the gyms of the account", async () => {
   fill(/password/i, "correct horse battery");
   fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
 
-  expect(await screen.findByText(/Iron House: gym owner/)).toBeTruthy();
-  expect(screen.getByRole("button", { name: "Settings" })).toBeTruthy();
+  expect(await screen.findByText(/Signed in as Olive, gym owner/)).toBeTruthy();
+  expect(screen.getByText("Iron House")).toBeTruthy();
+  expect(screen.getByRole("link", { name: "Settings" })).toBeTruthy();
 });
 
 test("shows why sign-in failed", async () => {
@@ -94,12 +95,12 @@ test("only platform administrators are offered gym administration", async () => 
   fakeApi({ "/api/v1/auth/me": [200, { data: me }] });
   render(<App />);
 
-  expect(await screen.findByRole("button", { name: "Manage gyms" })).toBeTruthy();
+  expect(await screen.findByRole("link", { name: "Manage gyms" })).toBeTruthy();
 
   cleanup();
   fakeApi({ "/api/v1/auth/me": [200, { data: { ...me, is_platform_admin: false } }] });
   render(<App />);
 
   await screen.findByText(/Signed in as Ada/);
-  expect(screen.queryByRole("button", { name: "Manage gyms" })).toBeNull();
+  expect(screen.queryByRole("link", { name: "Manage gyms" })).toBeNull();
 });

@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { send } from "./api";
+import { Icon, type IconName } from "./icons";
 
 export interface Can {
   has: (permission: string) => boolean;
@@ -14,6 +15,7 @@ export function useResource<T>(path: string) {
   latest.current = path;
 
   const reload = useCallback(async () => {
+    if (!path) return; // nothing to ask for
     try {
       const result = await send<T>("GET", path);
       if (latest.current !== path) return; // a newer search or selection has taken over
@@ -57,11 +59,76 @@ export function submit(handler: (data: FormData, form: HTMLFormElement) => void)
   };
 }
 
-export function Section({ title, children }: { title: string; children: ReactNode }) {
+/** The gym being looked at, for places that would otherwise offer a choice of one. */
+export const GymName = createContext("");
+
+/** A branch dropdown only when there is something to choose; otherwise the gym's name. */
+export function BranchPicker(props: {
+  branches?: { id: string; name: string }[]; // absent while loading
+  value: string;
+  onChange: (id: string) => void;
+  label?: string;
+}) {
+  const gym = useContext(GymName);
+  const { branches, label = "Branch" } = props;
+  if (branches && branches.length > 1) {
+    return (
+      <label>
+        {label}
+        <select value={props.value} onChange={(e) => props.onChange(e.target.value)}>
+          {branches.map((b) => (
+            <option key={b.id} value={b.id}>
+              {b.name}
+            </option>
+          ))}
+        </select>
+      </label>
+    );
+  }
   return (
-    <fieldset>
-      <legend>{title}</legend>
+    <span className="field">
+      <span>{label}</span>
+      <strong>{gym || branches?.[0]?.name}</strong>
+    </span>
+  );
+}
+
+/** The heading of the page, so that a panel does not repeat it on screen. */
+export const PageTitle = createContext("");
+
+export function Section(props: {
+  title: string;
+  icon?: IconName;
+  tone?: "emerald" | "amber";
+  children: ReactNode;
+}) {
+  const { title, icon, tone, children } = props;
+  const id = useId();
+  const repeated = useContext(PageTitle) === title;
+  return (
+    <section className="panel" aria-labelledby={id}>
+      <h2 id={id} className={repeated ? "sr-only" : undefined}>
+        {icon && (
+          <span className={tone ? `tile ${tone}` : "tile"}>
+            <Icon name={icon} />
+          </span>
+        )}
+        {title}
+      </h2>
       {children}
-    </fieldset>
+    </section>
+  );
+}
+
+/** A state as a colour and a word, never the colour alone. */
+export function Chip({ tone, children }: { tone?: "good" | "warn" | "bad"; children: ReactNode }) {
+  return <span className={tone ? `chip ${tone}` : "chip"}>{children}</span>;
+}
+
+export function Loading({ label }: { label: string }) {
+  return (
+    <div className="loading" role="status">
+      <span className="sr-only">{label}</span>
+    </div>
   );
 }

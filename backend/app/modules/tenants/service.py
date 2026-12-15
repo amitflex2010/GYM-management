@@ -31,6 +31,16 @@ def create_tenant(session: Session, name: str, slug: str) -> Tenant:
     return tenant
 
 
+def add_first_branch(session: Session, tenant: Tenant) -> Branch:
+    """A new gym has one location, named after it, so it can be used straight away.
+
+    Does not commit. More branches can be added, and this one renamed, in the gym's settings.
+    """
+    branch = Branch(tenant_id=tenant.id, name=tenant.name, code="MAIN")
+    session.add(branch)
+    return branch
+
+
 def get_tenant(session: Session, tenant_id: uuid.UUID, *, lock: bool = False) -> Tenant:
     tenant = session.get(Tenant, tenant_id, with_for_update=lock or None)
     if tenant is None:

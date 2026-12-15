@@ -426,14 +426,36 @@ export function Dues(props: {
       <button onClick={props.onBack}>Back to list</button>
       {list.error && <p role="alert">{list.error}</p>}
       {list.data && <p>{list.data.total} members owe money</p>}
-      <ul>
-        {list.data?.items.map((d) => (
-          <li key={d.member_id}>
-            <button onClick={() => props.onOpen(d.member_id)}>{d.member_code}</button>{" "}
-            {d.full_name} — {d.phone} — {d.due} due since {d.since}
-          </li>
-        ))}
-      </ul>
+      {!!list.data?.items.length && (
+        <div className="table-scroll">
+          <table>
+            <thead>
+              <tr>
+                <th>Number</th>
+                <th>Name</th>
+                <th>Phone</th>
+                <th>Unpaid since</th>
+                <th className="amount">Due</th>
+              </tr>
+            </thead>
+            <tbody>
+              {list.data.items.map((d) => (
+                <tr key={d.member_id}>
+                  <td>
+                    <button className="link" onClick={() => props.onOpen(d.member_id)}>
+                      {d.member_code}
+                    </button>
+                  </td>
+                  <td>{d.full_name}</td>
+                  <td>{d.phone}</td>
+                  <td>{d.since}</td>
+                  <td className="amount">{d.due}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
       <Pages page={page} total={list.data?.total ?? 0} set={setPage} />
     </Section>
   );

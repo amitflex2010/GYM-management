@@ -2,8 +2,8 @@
 
 Multi-tenant gym management SaaS. The plan is in
 [GymFlow_End_to_End_Sprint_Roadmap.md](GymFlow_End_to_End_Sprint_Roadmap.md).
-Current state: **Sprint 13 (reminders and automation)**. Payments and check-ins are recorded by
-staff; no payment gateway, access devices or emails yet.
+Current state: **Sprint 14 (admin portal)**. Payments and check-ins are recorded by staff; there
+is no payment gateway, no access devices and no member sign-in yet. Email needs setting up first.
 
 ## Requirements
 
@@ -54,7 +54,7 @@ Then sign in with that account at http://localhost:5173 and choose **Manage gyms
 
 The owner can now sign in at http://localhost:5173 and use **Settings** for the gym profile,
 branches, opening hours, holidays, check-in rules and lists, and **Members** to register and
-manage members (add a branch first). Create membership plans in **Settings**, then add them on a
+manage members. A new gym already has one branch, named after it; add more if it has more locations. Create membership plans in **Settings**, then add them on a
 member's page. Each sale raises an invoice; record payments on the same page. Set tax under
 **Settings** before the first sale. **Attendance** checks members in and out. **Staff** invites colleagues, sets
 their hours and shows trainers their members; assign a trainer on the member's page. **Classes** holds the timetable, bookings and
@@ -62,6 +62,14 @@ waitlists. **Workouts** holds the exercise library and plans. **AI access** issu
 AI assistants ([docs/mcp.md](docs/mcp.md)). **Assistant** answers questions in the app once
 `OPENAI_API_KEY` is set in `.env` ([docs/assistant.md](docs/assistant.md)). **Reminders** emails members about expiry, dues and
 classes, scheduled by n8n ([docs/automation.md](docs/automation.md)).
+
+## Finding your way around
+
+After signing in, owners, admins and receptionists land on **Dashboard**: members, check-ins,
+renewals and (for owners and admins) collections. **Today** is the front desk's view: opening
+hours, classes and check-ins on one line, then who to speak to. Trainers start there. The sidebar
+offers only what your role may do (the server checks every request again). Each screen has its own
+address, so reload, back and bookmarks work.
 
 ## Everyday commands
 

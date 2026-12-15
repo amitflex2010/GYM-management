@@ -1,15 +1,7 @@
-import { useEffect, useState, type FormEvent } from "react";
-import { AiAccess } from "./AiAccess";
-import { Assistant } from "./Assistant";
-import { Notifications } from "./Notifications";
-import { api, fetchServiceStatus, type Me, type ServiceStatus } from "./api";
-import { Attendance } from "./Attendance";
-import { Classes } from "./Classes";
-import { GymSettings } from "./GymSettings";
-import { Members } from "./Members";
-import { Staff } from "./Staff";
-import { PlatformAdmin } from "./PlatformAdmin";
-import { Workouts } from "./Workouts";
+import { useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { api, fetchServiceStatus, SIGNED_OUT, type Me, type ServiceStatus } from "./api";
+import { Portal } from "./Portal";
+import { Loading } from "./ui";
 
 const MESSAGES: Record<ServiceStatus, string> = {
   ready: "API and database are ready.",
@@ -41,14 +33,14 @@ export function App() {
     setLink(null);
   }
 
-  return (
-    <main>
-      <h1>GymFlow</h1>
-      {notice && <p role="alert">{notice}</p>}
-      {link ? <SetPassword {...link} onDone={finishLink} /> : <Account />}
-      <Status />
-    </main>
-  );
+  if (link) {
+    return (
+      <Door notice={notice}>
+        <SetPassword {...link} onDone={finishLink} />
+      </Door>
+    );
+  }
+  return <Account notice={notice} setNotice={setNotice} />;
 }
 
 function Status() {
@@ -62,7 +54,7 @@ function Status() {
     return () => controller.abort();
   }, []);
 
-  return <p role="status">{status ? MESSAGES[status] : "Checking system status…"}</p>;
+  return <p role="status" className="door-status">{status ? MESSAGES[status] : "Checking system status…"}</p>;
 }
 
 /** Runs a form action and keeps its error and busy state. */
@@ -86,13 +78,11 @@ function useSubmit(action: (form: FormData) => Promise<void>) {
   return { error, busy, onSubmit };
 }
 
-function Account() {
+function Account({ notice, setNotice }: { notice: string; setNotice: (text: string) => void }) {
   const [me, setMe] = useState<Me | null>(null);
   const [loading, setLoading] = useState(true);
   const [sent, setSent] = useState(false);
   const [forgot, setForgot] = useState(false);
-  const [view, setView] = useState<{ gym: string; page: "attendance" | "classes" | "workouts" | "members" | "staff" | "settings" | "AI access" | "assistant" | "reminders" }>();
-  const [administering, setAdministering] = useState(false);
 
   useEffect(() => {
     api
@@ -102,196 +92,112 @@ function Account() {
       .finally(() => setLoading(false));
   }, []);
 
+  const signedIn = me !== null;
+  useEffect(() => {
+    if (!signedIn) return;
+    const ended = () => {
+      setMe(null);
+      setNotice("Your session ended. Sign in again to continue.");
+    };
+    window.addEventListener(SIGNED_OUT, ended);
+    return () => window.removeEventListener(SIGNED_OUT, ended);
+  }, [signedIn, setNotice]);
+
   const signIn = useSubmit(async (form) => {
-    setMe(await api.login(String(form.get("email")), String(form.get("password"))));
+    const account = await api.login(String(form.get("email")), String(form.get("password")));
+    setNotice("");
+    setMe(account);
   });
   const reset = useSubmit(async (form) => {
     await api.requestReset(String(form.get("email")));
     setSent(true);
   });
 
-  if (loading) return <p>Loading…</p>;
+  if (loading) {
+    return (
+      <Door notice={notice}>
+        <Loading label="Loading" />
+      </Door>
+    );
+  }
 
   if (me) {
-    const open = me.gyms.find((g) => g.tenant.id === view?.gym);
-    const granted = (gym: Me["gyms"][number]) => new Set(gym.roles.flatMap((r) => r.permissions));
-    const isTrainer = (gym: Me["gyms"][number]) => gym.roles.some((r) => r.role === "trainer");
     const signOut = () =>
-      api.logout().finally(() => {
-        setView(undefined);
-        setAdministering(false);
+      void api.logout().finally(() => {
+        window.history.replaceState(null, "", window.location.pathname);
+        setNotice("");
         setMe(null);
       });
-
-    return (
-      <section>
-        <p>
-          Signed in as {me.full_name} ({me.email}).
-        </p>
-        {me.is_platform_admin && (
-          <p>
-            Platform administrator.{" "}
-            <button onClick={() => setAdministering(!administering)}>
-              {administering ? "Close gym administration" : "Manage gyms"}
-            </button>
-          </p>
-        )}
-        {me.is_platform_admin && administering && (
-          <PlatformAdmin me={me} onChange={() => void api.me().then(setMe)} />
-        )}
-        <ul>
-          {me.gyms.map((gym) => (
-            <li key={gym.tenant.id}>
-              {gym.tenant.name}: {gym.roles.map((r) => r.role.replace("_", " ")).join(", ")}{" "}
-              {granted(gym).has("attendance:read") && (
-                <button onClick={() => setView({ gym: gym.tenant.id, page: "attendance" })}>
-                  Attendance
-                </button>
-              )}
-              {granted(gym).has("member:read") && (
-                <button onClick={() => setView({ gym: gym.tenant.id, page: "members" })}>
-                  Members
-                </button>
-              )}
-              {(granted(gym).has("class:read") || isTrainer(gym)) && (
-                <button onClick={() => setView({ gym: gym.tenant.id, page: "classes" })}>
-                  Classes
-                </button>
-              )}
-              {(granted(gym).has("workout:coach") || granted(gym).has("workout:manage")) && (
-                <button onClick={() => setView({ gym: gym.tenant.id, page: "workouts" })}>
-                  Workouts
-                </button>
-              )}
-              {(granted(gym).has("staff:read") || isTrainer(gym)) && (
-                <button onClick={() => setView({ gym: gym.tenant.id, page: "staff" })}>
-                  Staff
-                </button>
-              )}
-              {gym.roles.some((r) => r.role !== "member") && (
-                <button onClick={() => setView({ gym: gym.tenant.id, page: "AI access" })}>
-                  AI access
-                </button>
-              )}
-              {gym.roles.some((r) => r.role !== "member") && (
-                <button onClick={() => setView({ gym: gym.tenant.id, page: "assistant" })}>
-                  Assistant
-                </button>
-              )}
-              {granted(gym).has("config:manage") && (
-                <button onClick={() => setView({ gym: gym.tenant.id, page: "reminders" })}>
-                  Reminders
-                </button>
-              )}
-              {granted(gym).has("branch:configure") && (
-                <button onClick={() => setView({ gym: gym.tenant.id, page: "settings" })}>
-                  Settings
-                </button>
-              )}
-            </li>
-          ))}
-        </ul>
-        <button onClick={() => void signOut()}>Sign out</button>
-        {open && view && (
-          <>
-            <h2>
-              {open.tenant.name} {view.page}
-            </h2>
-            {view.page === "attendance" ? (
-              <Attendance
-                key={open.tenant.id}
-                gymId={open.tenant.id}
-                can={{ has: (permission) => granted(open).has(permission) }}
-              />
-            ) : view.page === "classes" ? (
-              <Classes
-                key={open.tenant.id}
-                gymId={open.tenant.id}
-                viewer={{
-                  can: { has: (permission) => granted(open).has(permission) },
-                  gymWide: open.roles.some(
-                    (r) => !r.branch_id && r.permissions.includes("class:manage"),
-                  ),
-                  isTrainer: isTrainer(open),
-                }}
-              />
-            ) : view.page === "reminders" ? (
-              <Notifications key={open.tenant.id} gymId={open.tenant.id} />
-            ) : view.page === "assistant" ? (
-              <Assistant key={open.tenant.id} gymId={open.tenant.id} />
-            ) : view.page === "AI access" ? (
-              <AiAccess key={open.tenant.id} gymId={open.tenant.id} />
-            ) : view.page === "workouts" ? (
-              <Workouts key={open.tenant.id} gymId={open.tenant.id} isTrainer={isTrainer(open)} />
-            ) : view.page === "staff" ? (
-              <Staff
-                key={open.tenant.id}
-                gymId={open.tenant.id}
-                viewer={{
-                  can: { has: (permission) => granted(open).has(permission) },
-                  gymWide: open.roles.some(
-                    (r) => !r.branch_id && r.permissions.includes("user:manage"),
-                  ),
-                  isOwner: open.roles.some((r) => r.role === "gym_owner"),
-                  isTrainer: isTrainer(open),
-                }}
-              />
-            ) : view.page === "members" ? (
-              <Members
-                key={open.tenant.id}
-                gymId={open.tenant.id}
-                can={{ has: (permission) => granted(open).has(permission) }}
-              />
-            ) : (
-              <GymSettings
-                key={open.tenant.id}
-                gymId={open.tenant.id}
-                can={{ has: (permission) => granted(open).has(permission) }}
-              />
-            )}
-          </>
-        )}
-      </section>
-    );
+    return <Portal me={me} onSignOut={signOut} onChange={() => void api.me().then(setMe)} />;
   }
 
   if (forgot) {
     return (
-      <form onSubmit={reset.onSubmit}>
-        <h2>Reset password</h2>
-        {sent ? (
-          <p>If that account exists, a reset link has been sent.</p>
-        ) : (
-          <>
-            <label>
-              Email <input name="email" type="email" autoComplete="username" required />
-            </label>
-            <button disabled={reset.busy}>Send reset link</button>
-            {reset.error && <p role="alert">{reset.error}</p>}
-          </>
-        )}
-        <button type="button" onClick={() => setForgot(false)}>
-          Back to sign in
-        </button>
-      </form>
+      <Door notice={notice}>
+        <form onSubmit={reset.onSubmit}>
+          <h2>Reset password</h2>
+          {sent ? (
+            <p>If that account exists, a reset link has been sent.</p>
+          ) : (
+            <>
+              <label>
+                Email <input name="email" type="email" autoComplete="username" required />
+              </label>
+              <button disabled={reset.busy}>Send reset link</button>
+              {reset.error && <p role="alert">{reset.error}</p>}
+            </>
+          )}
+          <button type="button" onClick={() => setForgot(false)}>
+            Back to sign in
+          </button>
+        </form>
+      </Door>
     );
   }
 
   return (
-    <form onSubmit={signIn.onSubmit}>
-      <h2>Sign in</h2>
-      <label>
-        Email <input name="email" type="email" autoComplete="username" required />
-      </label>
-      <label>
-        Password <input name="password" type="password" autoComplete="current-password" required />
-      </label>
-      <button disabled={signIn.busy}>Sign in</button>
-      <button type="button" onClick={() => setForgot(true)}>
-        Forgot password?
-      </button>
-      {signIn.error && <p role="alert">{signIn.error}</p>}
-    </form>
+    <Door notice={notice}>
+      <form onSubmit={signIn.onSubmit}>
+        <h2>Sign in</h2>
+        <label>
+          Email <input name="email" type="email" autoComplete="username" required />
+        </label>
+        <label>
+          Password <input name="password" type="password" autoComplete="current-password" required />
+        </label>
+        <button disabled={signIn.busy}>Sign in</button>
+        <button type="button" onClick={() => setForgot(true)}>
+          Forgot password?
+        </button>
+        {signIn.error && <p role="alert">{signIn.error}</p>}
+      </form>
+    </Door>
+  );
+}
+
+const PLATES = ["bar", "p10", "p15", "p20", "p25", "collar", "bar", "collar", "p25", "p20", "p15", "p10", "bar"];
+
+/** The screen before you are in. */
+function Door({ notice, children }: { notice: string; children: ReactNode }) {
+  return (
+    <div className="door">
+      <header className="door-side">
+        <h1>GymFlow</h1>
+        <p>Members, money and the day's classes, on one desk.</p>
+        <div className="barbell" aria-hidden="true">
+          {PLATES.map((part, i) => (
+            <span key={i} className={part} />
+          ))}
+        </div>
+      </header>
+      <main className="door-main">
+        <div className="door-box">
+          {notice && <p role="alert">{notice}</p>}
+          {children}
+          <Status />
+        </div>
+      </main>
+    </div>
   );
 }
 

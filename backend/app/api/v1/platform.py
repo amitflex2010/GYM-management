@@ -26,10 +26,11 @@ def _tenant(tenant: Tenant) -> DataResponse[TenantOut]:
 
 @router.post("/tenants", status_code=201, response_model=DataResponse[TenantOut])
 def create_tenant(body: CreateTenantIn, db: DbSession, notifier: NotifierDep):
-    """Creates a pending gym and invites its first owner."""
+    """Creates a pending gym with its first branch and invites its first owner."""
     tenant = tenants.create_tenant(db, body.name, body.slug)
+    tenants.add_first_branch(db, tenant)
     configuration.seed_lookups(db, tenant.id)
-    # invite_owner commits, so the gym and its owner are created together or not at all.
+    # invite_owner commits, so gym, branch and owner are created together or not at all.
     access.invite_owner(db, notifier, tenant.id, body.owner.email, body.owner.full_name)
     return _tenant(tenant)
 

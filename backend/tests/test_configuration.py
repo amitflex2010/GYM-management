@@ -172,6 +172,18 @@ def test_front_line_roles_can_read_but_not_change(sign_in, gym, who):
     assert client.post(f"{gym.url}/lookups/payment_method", json=value).status_code == 403
 
 
+@pytest.mark.parametrize("who", ["owner", "receptionist", "trainer"])
+def test_every_role_reads_the_regional_settings_and_nothing_more(sign_in, gym, who):
+    response = sign_in(gym.email(who)).get(f"{gym.url}/regional")
+
+    assert response.status_code == 200
+    assert set(response.json()["data"]) == {"timezone", "currency", "locale"}
+
+
+def test_regional_settings_of_another_gym_are_hidden(owner, other_gym):
+    assert owner.get(f"{other_gym.url}/regional").status_code == 404
+
+
 # --- opening hours and holidays ----------------------------------------------------------
 
 

@@ -1,0 +1,81 @@
+# Production layout. Use it on its own, not together with docker-compose.yml:
+#   docker compose -f docker-compose.prod.yml --env-file .env.production up -d --build
+# Only the web container listens, and only on this machine: put a TLS-terminating reverse proxy
+# (Caddy, nginx, a cloud load balancer) in front of GYMFLOW_WEB_PORT. See docs/operations.md.
+name: gymflow-prod
+
+x-backend: &backend
+  build:
+    context: ./backend
+    target: production
+  image: gymflow-backend:${GYMFLOW_VERSION:-release}
+  restart: unless-stopped
+  environment: &backend-env
+    GYMFLOW_ENVIRONMENT: production
+    GYMFLOW_LOG_LEVEL: ${GYMFLOW_LOG_LEVEL:-INFO}
+    GYMFLOW_FRONTEND_URL: ${GYMFLOW_PUBLIC_URL:?set GYMFLOW_PUBLIC_URL, an https address}
+    GYMFLOW_MCP_ALLOWED_HOSTS: ${GYMFLOW_PUBLIC_HOST:?set GYMFLOW_PUBLIC_HOST}
+    GYMFLOW_DB_HOST: db
+    GYMFLOW_DB_PORT: "5432"
+    GYMFLOW_DB_USER: ${POSTGRES_USER:?set POSTGRES_USER}
+    GYMFLOW_DB_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+    GYMFLOW_DB_NAME: ${POSTGRES_DB:?set POSTGRES_DB}
+
+services:
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:?set POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB:?set POSTGRES_DB}
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+
+  # Runs to completion before the API starts. Roll back with docs/operations.md, not by hand.
+  migrate:
+    <<: *backend
+    restart: "no"
+    command: ["alembic", "upgrade", "head"]
+    depends_on:
+      db:
+        condition: service_healthy
+
+  backend:
+    <<: *backend
+    environment:
+      <<: *backend-env
+      GYMFLOW_OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      GYMFLOW_ASSISTANT_MODEL: ${OPENAI_MODEL:-gpt-5.4-mini}
+      GYMFLOW_SMTP_HOST: ${SMTP_HOST:-}
+      GYMFLOW_SMTP_PORT: ${SMTP_PORT:-587}
+      GYMFLOW_SMTP_USER: ${SMTP_USER:-}
+      GYMFLOW_SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      GYMFLOW_SMTP_STARTTLS: ${SMTP_STARTTLS:-true}
+      GYMFLOW_EMAIL_FROM: ${EMAIL_FROM:-}
+      GYMFLOW_AUTOMATION_KEY: ${AUTOMATION_KEY:-}
+    depends_on:
+      db:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+
+  web:
+    build:
+      context: ./frontend
+      target: production
+    image: gymflow-web:${GYMFLOW_VERSION:-release}
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${GYMFLOW_WEB_PORT:-8080}:8080"
+    depends_on:
+      backend:
+        condition: service_healthy
+
+volumes:
+  db-data:

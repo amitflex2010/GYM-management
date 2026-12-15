@@ -3,7 +3,7 @@
 from functools import lru_cache
 from typing import Literal
 
-from pydantic import SecretStr
+from pydantic import SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from sqlalchemy import URL
 
@@ -20,6 +20,11 @@ class Settings(BaseSettings):
     db_password: SecretStr  # no default: a missing secret must fail at startup
     db_name: str = "gymflow"
     db_connect_timeout_seconds: int = 3
+    # A query that runs longer than this is stopped, so one slow request cannot hold the database.
+    db_statement_timeout_seconds: int = 30
+    db_pool_size: int = 10
+    db_pool_overflow: int = 10
+    db_pool_wait_seconds: int = 10
 
     # Where the web app is served. Used for account links and the cross-site request check.
     frontend_url: str = "http://localhost:5173"
@@ -44,6 +49,13 @@ class Settings(BaseSettings):
     password_reset_ttl_minutes: int = 60
     login_max_failures: int = 5
     login_lockout_minutes: int = 15
+
+    @model_validator(mode="after")
+    def _safe_in_production(self):
+        """Refuses to start a production server that would send session cookies in the clear."""
+        if self.environment == "production" and not self.frontend_url.startswith("https://"):
+            raise ValueError("GYMFLOW_FRONTEND_URL must be an https address in production")
+        return self
 
     @property
     def database_url(self) -> URL:

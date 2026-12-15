@@ -17,6 +17,14 @@ _VALID_REQUEST_ID = re.compile(r"[A-Za-z0-9._-]{8,64}")
 
 logger = logging.getLogger("app.request")
 
+# The API returns data, never pages: nothing it sends should be rendered, framed or sniffed.
+SECURITY_HEADERS = {
+    "X-Content-Type-Options": "nosniff",
+    "X-Frame-Options": "DENY",
+    "Referrer-Policy": "no-referrer",
+}
+DATA_ONLY = "default-src 'none'; frame-ancestors 'none'"  # not for /docs, which is a page
+
 
 class RequestContextMiddleware:
     """Assigns a request id, logs one line per request and turns crashes into the error envelope.
@@ -24,8 +32,9 @@ class RequestContextMiddleware:
     Written as plain ASGI middleware so the context variable is visible to the whole request.
     """
 
-    def __init__(self, app: ASGIApp) -> None:
+    def __init__(self, app: ASGIApp, hsts: bool = False) -> None:
         self.app = app
+        self.hsts = hsts
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         if scope["type"] != "http":
@@ -37,6 +46,7 @@ class RequestContextMiddleware:
         token = request_id_var.set(request_id)
         started = time.perf_counter()
         status_code: int | None = None
+        hsts = self.hsts
 
         async def send_with_id(message: Message) -> None:
             nonlocal status_code
@@ -46,6 +56,11 @@ class RequestContextMiddleware:
                 headers[REQUEST_ID_HEADER] = request_id
                 if scope["path"].startswith(("/api/", "/mcp")):
                     headers["Cache-Control"] = "no-store"
+                    headers["Content-Security-Policy"] = DATA_ONLY
+                for name, value in SECURITY_HEADERS.items():
+                    headers[name] = value
+                if hsts:
+                    headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"
             await send(message)
 
         try:

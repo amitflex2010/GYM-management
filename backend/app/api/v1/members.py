@@ -6,7 +6,7 @@ from urllib.parse import quote
 
 from fastapi import APIRouter, Depends, Query, Response
 
-from app.api.deps import DbSession, PageNumber, PageSize, require_in_any_branch
+from app.api.deps import DbSession, NotifierDep, PageNumber, PageSize, require_in_any_branch
 from app.api.v1.member_schemas import (
     DocumentOut,
     MemberEventOut,
@@ -16,6 +16,7 @@ from app.api.v1.member_schemas import (
     RegisterMemberIn,
     UpdateMemberIn,
 )
+from app.api.v1.portal_schemas import PortalAccessOut
 from app.core import uploads
 from app.core.errors import ForbiddenError
 from app.core.responses import DataResponse, PageMeta, PageResponse
@@ -127,6 +128,31 @@ def change_status(member_id: uuid.UUID, body: MemberStatusIn, context: Manage, d
         may_restrict=context.has(Permission.MEMBER_ADMIN, found.home_branch_id),
     )
     return _member(member)
+
+
+def _portal(db: DbSession, member: Member) -> DataResponse[PortalAccessOut]:
+    status = access.portal_status(db, member.membership_id)
+    return DataResponse(data=PortalAccessOut(status=status, email=member.email))
+
+
+@router.get("/{member_id}/portal", response_model=DataResponse[PortalAccessOut])
+def portal_access(member_id: uuid.UUID, context: Read, db: DbSession):
+    return _portal(db, _find(db, context, member_id, Permission.MEMBER_READ))
+
+
+@router.post("/{member_id}/portal/invite", response_model=DataResponse[PortalAccessOut])
+def invite_to_portal(member_id: uuid.UUID, context: Manage, db: DbSession, notifier: NotifierDep):
+    """Emails the member a link to choose a password. Sends it again if one is pending."""
+    member = _find(db, context, member_id, Permission.MEMBER_MANAGE)
+    access.invite_to_portal(db, notifier, context, member)
+    return _portal(db, member)
+
+
+@router.post("/{member_id}/portal/revoke", response_model=DataResponse[PortalAccessOut])
+def revoke_portal(member_id: uuid.UUID, context: Manage, db: DbSession):
+    member = _find(db, context, member_id, Permission.MEMBER_MANAGE)
+    access.revoke_portal(db, context, member)
+    return _portal(db, member)
 
 
 @router.get("/{member_id}/history", response_model=PageResponse[MemberEventOut])

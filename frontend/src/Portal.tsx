@@ -10,7 +10,8 @@ import { Brand, Icon, initials, type IconName } from "./icons";
 import { Members } from "./Members";
 import { Notifications } from "./Notifications";
 import { PlatformAdmin } from "./PlatformAdmin";
-import { href } from "./route";
+import { href, useRoute } from "./route";
+import { MemberPortal } from "./MemberPortal";
 import { Staff } from "./Staff";
 import { Today } from "./Today";
 import { GymName, PageTitle } from "./ui";
@@ -78,24 +79,18 @@ const ABOUT: Record<string, string> = {
   "ai-access": "Tokens that let AI assistants work with your data.",
 };
 
-/** Where we are, kept in the address so that reload, back and bookmarks work. */
-function readRoute() {
-  const [, gym = "", page = "", item = ""] =
-    window.location.hash.match(/^#\/g\/([^/]+)\/([^/]+)(?:\/([^/]+))?$/) ?? [];
-  return { gym, page, item, platform: window.location.hash === "#/gyms" };
-}
-
-function useRoute() {
-  const [route, setRoute] = useState(readRoute);
-  useEffect(() => {
-    const update = () => setRoute(readRoute());
-    window.addEventListener("hashchange", update);
-    return () => window.removeEventListener("hashchange", update);
-  }, []);
-  return route;
-}
-
+/** Members get their own portal; everyone else the staff one. */
 export function Portal(props: { me: Me; onSignOut: () => void; onChange: () => void }) {
+  const route = useRoute();
+  const gym = props.me.gyms.find((g) => g.tenant.id === route.gym) ?? props.me.gyms[0];
+  const access = gym && accessTo(gym);
+  if (gym && access && !access.isStaff && access.has("portal:self") && !props.me.is_platform_admin) {
+    return <MemberPortal me={props.me} gym={gym} onSignOut={props.onSignOut} />;
+  }
+  return <StaffPortal {...props} />;
+}
+
+function StaffPortal(props: { me: Me; onSignOut: () => void; onChange: () => void }) {
   const { me } = props;
   const route = useRoute();
   const [menu, setMenu] = useState(false);
@@ -208,10 +203,7 @@ export function Portal(props: { me: Me; onSignOut: () => void; onChange: () => v
               access={access}
             />
           ) : (
-            <p>
-              Your account has no staff access to a gym. Signing in as a member comes with the member
-              portal.
-            </p>
+            <p>Your account has no access to a gym yet.</p>
           )}
           </PageTitle.Provider>
           </GymName.Provider>

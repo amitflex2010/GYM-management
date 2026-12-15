@@ -464,6 +464,7 @@ function Profile(props: {
       {props.can.has("class:read") && <MemberBookings path={path} />}
       {props.can.has("workout:manage") && <WorkoutsToggle base={props.base} memberId={props.id} />}
       <ReminderChoice path={path} editable={editable} />
+      <PortalAccess path={path} email={data.email} editable={editable} onChange={() => setVersion((v) => v + 1)} />
       <h3>Profile</h3>
       <form onSubmit={save}>
         <HomeBranch
@@ -487,6 +488,52 @@ function Profile(props: {
       )}
       <History key={version} path={path} />
     </Section>
+  );
+}
+
+const PORTAL_STATE: Record<string, string> = {
+  none: "Not invited to the member portal.",
+  invited: "Invited. Waiting for them to choose a password.",
+  active: "Can sign in to the member portal.",
+  inactive: "Portal access has been removed.",
+};
+
+/** Lets a member sign in to see their own membership, payments, visits and classes. */
+function PortalAccess(props: { path: string; email: string | null; editable: boolean; onChange: () => void }) {
+  const access = useResource<{ status: string }>(`${props.path}/portal`);
+  const { run, note } = useAction();
+  const status = access.data?.status;
+  if (!status) return null;
+  const act = (what: "invite" | "revoke", done: string) =>
+    void run(async () => {
+      await send("POST", `${props.path}/portal/${what}`);
+      await access.reload();
+      props.onChange();
+    }, done);
+
+  return (
+    <div>
+      <h3>Member portal</h3>
+      <p>{PORTAL_STATE[status]}</p>
+      {props.editable && status !== "active" && (
+        <button
+          type="button"
+          disabled={!props.email}
+          onClick={() => act("invite", "Invitation sent.")}
+        >
+          {status === "invited" ? "Send the invitation again" : "Invite to the portal"}
+        </button>
+      )}
+      {props.editable && status !== "none" && status !== "inactive" && (
+        <button type="button" onClick={() => act("revoke", "Portal access removed.")}>
+          Remove access
+        </button>
+      )}
+      {props.editable && !props.email && status !== "active" && (
+        <p>Add an email address to the profile first.</p>
+      )}
+      {note}
+    </div>
   );
 }
 

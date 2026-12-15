@@ -51,6 +51,13 @@ class Member(UUIDPrimaryKeyMixin, TimestampMixin, Base):
             ["branches.tenant_id", "branches.id"],
             ondelete="RESTRICT",
         ),
+        # The sign-in this member uses for the member portal, once they have been invited.
+        ForeignKeyConstraint(
+            ["tenant_id", "membership_id"],
+            ["tenant_memberships.tenant_id", "tenant_memberships.id"],
+            ondelete="RESTRICT",
+        ),
+        UniqueConstraint("tenant_id", "membership_id"),
         UniqueConstraint("tenant_id", "id"),
         UniqueConstraint("tenant_id", "member_number"),
         UniqueConstraint("tenant_id", "phone"),
@@ -71,6 +78,7 @@ class Member(UUIDPrimaryKeyMixin, TimestampMixin, Base):
 
     tenant_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("tenants.id", ondelete="RESTRICT"))
     home_branch_id: Mapped[uuid.UUID]
+    membership_id: Mapped[uuid.UUID | None]
     member_number: Mapped[int]  # counts up within the gym, never reused
     full_name: Mapped[str] = mapped_column(String(200))
     phone: Mapped[str] = mapped_column(String(21))  # normalised, see members.service

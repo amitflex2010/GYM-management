@@ -80,7 +80,7 @@ def _actor(context: access.TenantContext) -> members.Actor:
     return members.Actor(context.user.id, context.membership.full_name)
 
 
-def _account(db: DbSession, context, member: Member) -> DataResponse[AccountOut]:
+def account_of(db: DbSession, context, member: Member) -> DataResponse[AccountOut]:
     book = billing.ledger(db, member)
     invoices = [
         InvoiceOut(
@@ -131,7 +131,7 @@ def _account(db: DbSession, context, member: Member) -> DataResponse[AccountOut]
 
 @router.get("/members/{member_id}/billing", response_model=DataResponse[AccountOut])
 def view_account(member_id: uuid.UUID, context: Read, db: DbSession):
-    return _account(db, context, _member(db, context, member_id, Permission.BILLING_READ))
+    return account_of(db, context, _member(db, context, member_id, Permission.BILLING_READ))
 
 
 # Each write answers with the account as it now stands.
@@ -145,7 +145,7 @@ def raise_invoice(member_id: uuid.UUID, body: InvoiceIn, context: Record, db: Db
         raise ForbiddenError("Only an owner or admin can give a discount.")
     lines = [billing.Line(**line.model_dump()) for line in body.lines]
     billing.raise_invoice(db, member, _actor(context), lines)
-    return _account(db, context, member)
+    return account_of(db, context, member)
 
 
 @router.post(
@@ -158,7 +158,7 @@ def invoice_subscription(
 ):
     member = _member(db, context, member_id, Permission.BILLING_RECORD)
     billing.invoice_subscription(db, member, _actor(context), subscription_id)
-    return _account(db, context, member)
+    return account_of(db, context, member)
 
 
 @router.post(
@@ -170,7 +170,7 @@ def void_invoice(
 ):
     member = _member(db, context, member_id, Permission.BILLING_ADMIN)
     billing.void_invoice(db, member, _actor(context), invoice_id, body.reason)
-    return _account(db, context, member)
+    return account_of(db, context, member)
 
 
 @router.post(
@@ -183,7 +183,7 @@ def credit_invoice(
 ):
     member = _member(db, context, member_id, Permission.BILLING_ADMIN)
     billing.credit_invoice(db, member, _actor(context), invoice_id, body.amount, body.reason)
-    return _account(db, context, member)
+    return account_of(db, context, member)
 
 
 @router.post(
@@ -200,7 +200,7 @@ def record_payment(member_id: uuid.UUID, body: PaymentIn, context: Record, db: D
         is_senior=context.has(Permission.BILLING_ADMIN, member.home_branch_id),
         **values,
     )
-    return _account(db, context, member)
+    return account_of(db, context, member)
 
 
 @router.post(
@@ -215,7 +215,7 @@ def refund_payment(
     values = body.model_dump()
     values["reference"] = values["reference"] or None
     billing.refund_payment(db, member, _actor(context), payment_id, **values)
-    return _account(db, context, member)
+    return account_of(db, context, member)
 
 
 # --- reports -----------------------------------------------------------------------------

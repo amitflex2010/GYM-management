@@ -31,6 +31,7 @@ from app.core.responses import DataResponse
 from app.modules.access import service as access
 from app.modules.access.permissions import Permission
 from app.modules.members import service as members
+from app.modules.members.models import Member
 from app.modules.workouts import service as workouts
 from app.modules.workouts.models import Exercise, Measurement, WorkoutLog, WorkoutPlan
 
@@ -131,7 +132,10 @@ def set_plan_active(workout_plan_id: uuid.UUID, body: PlanActiveIn, context: Sta
 def _member_view(
     db: DbSession, context: access.TenantContext, member_id: uuid.UUID
 ) -> DataResponse[MemberWorkoutsOut]:
-    member = workouts.reach(db, context, member_id)
+    return DataResponse(data=workouts_of(db, context, workouts.reach(db, context, member_id)))
+
+
+def workouts_of(db: DbSession, context: access.TenantContext, member: Member) -> MemberWorkoutsOut:
     plans = {p.id: p for p in workouts.list_plans(db, context.tenant.id)}
     current, history = None, []
     for assignment, version in workouts.assignments(db, member):
@@ -156,20 +160,16 @@ def _member_view(
                 newer_version=workouts.versions(db, plan)[0].number > version.number,
                 days=version.days,
             )
-    return DataResponse(
-        data=MemberWorkoutsOut(
-            member_id=member.id,
-            member_code=member.code,
-            full_name=member.full_name,
-            today=members.today(context.tenant),
-            current=current,
-            history=history,
-            logs=[LogOut.model_validate(x) for x in workouts.recent_logs(db, member)],
-            weeks=[WeekOut(**w) for w in workouts.weekly(db, context, member)],
-            measurements=[
-                MeasurementOut.model_validate(x) for x in workouts.measurements(db, member)
-            ],
-        )
+    return MemberWorkoutsOut(
+        member_id=member.id,
+        member_code=member.code,
+        full_name=member.full_name,
+        today=members.today(context.tenant),
+        current=current,
+        history=history,
+        logs=[LogOut.model_validate(x) for x in workouts.recent_logs(db, member)],
+        weeks=[WeekOut(**w) for w in workouts.weekly(db, context, member)],
+        measurements=[MeasurementOut.model_validate(x) for x in workouts.measurements(db, member)],
     )
 
 

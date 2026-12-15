@@ -53,6 +53,8 @@ class Permission(StrEnum):
     WORKOUT_COACH = "workout:coach"  # plans, and the workouts of assigned members
     WORKOUT_MANAGE = "workout:manage"  # any plan, and any member's workouts
 
+    PORTAL_SELF = "portal:self"  # a member's own information, in the member portal
+
 
 _BASIC = frozenset({Permission.TENANT_READ, Permission.BRANCH_READ})
 
@@ -93,7 +95,7 @@ ROLE_PERMISSIONS: dict[Role, frozenset[Permission]] = {
     Role.TRAINER: _BASIC
     | {Permission.ASSIGNED_MEMBERS_READ, Permission.CLASS_ATTEND_OWN}
     | {Permission.WORKOUT_COACH},
-    Role.MEMBER: _BASIC,
+    Role.MEMBER: _BASIC | {Permission.PORTAL_SELF},
 }
 
 # Only an owner may grant these roles, or change the account of someone holding one.

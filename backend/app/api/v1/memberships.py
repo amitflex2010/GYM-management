@@ -108,23 +108,27 @@ BASE = "/members/{member_id}/subscriptions"
 ONE = BASE + "/{subscription_id}"
 
 
-@router.get(BASE, response_model=DataResponse[MembershipViewOut])
-def view_subscriptions(member_id: uuid.UUID, context: Read, db: DbSession):
-    member = _member(db, context, member_id, Permission.MEMBER_READ)
+def membership_view(
+    db: DbSession, context: access.TenantContext, member: Member
+) -> MembershipViewOut:
     subscriptions = memberships.list_subscriptions(db, member)
     today = members.today(context.tenant)
     policy = configuration.effective_policy(db, context.tenant.id, member.home_branch_id)
     entitled, reason, current = rules.entitlement(
         member.status, subscriptions, today, policy["membership_grace_days"]
     )
-    return DataResponse(
-        data=MembershipViewOut(
-            entitled=entitled,
-            reason=reason,
-            current_id=current.id if current else None,
-            subscriptions=[_out(s, today) for s in subscriptions],
-        )
+    return MembershipViewOut(
+        entitled=entitled,
+        reason=reason,
+        current_id=current.id if current else None,
+        subscriptions=[_out(s, today) for s in subscriptions],
     )
+
+
+@router.get(BASE, response_model=DataResponse[MembershipViewOut])
+def view_subscriptions(member_id: uuid.UUID, context: Read, db: DbSession):
+    member = _member(db, context, member_id, Permission.MEMBER_READ)
+    return DataResponse(data=membership_view(db, context, member))
 
 
 @router.post(BASE, status_code=201, response_model=DataResponse[SubscriptionOut])

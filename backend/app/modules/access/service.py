@@ -317,6 +317,65 @@ def invite_owner(
     _send_invitation(notifier, name, delivery)
 
 
+def _lock_and_recheck_member(session: Session, context: TenantContext, member) -> TenantContext:
+    """For staff who manage members, who need not manage users."""
+    lock_tenant(session, context.tenant.id)
+    fresh = resolve_context(session, context.user, context.tenant.id)
+    if not fresh.has(Permission.MEMBER_MANAGE, member.home_branch_id):
+        raise ForbiddenError("You do not have permission to do this.")
+    return fresh
+
+
+def portal_status(session: Session, membership_id: uuid.UUID | None) -> str:
+    """none, invited, active or inactive."""
+    if membership_id is None:
+        return "none"
+    return session.get_one(TenantMembership, membership_id).status
+
+
+def invite_to_portal(
+    session: Session, notifier: Notifier, context: TenantContext, member
+) -> TenantMembership:
+    """Gives a member a sign-in for the member portal, or sends the invitation again.
+
+    `member` is a members.models.Member; it is not imported here, as that module uses this one.
+    """
+    context = _lock_and_recheck_member(session, context, member)
+    if not member.email:
+        raise ConflictError("Add the member's email address first.", code="email_required")
+    tenant_id, tenant_name = context.tenant.id, context.tenant.name
+    if member.membership_id is None:
+        grants = [Grant(Role.MEMBER, member.home_branch_id)]
+        _require_tenant_branches(session, tenant_id, grants)
+        membership, delivery = _add_membership(
+            session, tenant_id, member.email, member.full_name, grants
+        )
+        member.membership_id = membership.id
+    else:
+        membership = session.get_one(TenantMembership, member.membership_id)
+        if membership.status == MembershipStatus.ACTIVE:
+            raise ConflictError("This member already has a sign-in.", code="already_active")
+        # Someone whose access was removed has to accept again.
+        membership.status = MembershipStatus.INVITED
+        delivery = _issue_invitation(session, membership)
+    session.commit()
+    identity.log_event("member_invited", membership.user_id, tenant_id)
+    _send_invitation(notifier, tenant_name, delivery)
+    return membership
+
+
+def revoke_portal(session: Session, context: TenantContext, member) -> None:
+    """Ends the member's sign-in to this gym. Their account and other gyms are untouched."""
+    context = _lock_and_recheck_member(session, context, member)
+    if member.membership_id is None:
+        raise ConflictError("This member has no sign-in.", code="not_invited")
+    membership = session.get_one(TenantMembership, member.membership_id)
+    membership.status = MembershipStatus.INACTIVE
+    identity.revoke_tokens(session, TokenPurpose.INVITATION, membership_id=membership.id)
+    session.commit()
+    identity.log_event("member_portal_revoked", membership.user_id, context.tenant.id)
+
+
 def resend_invitation(
     session: Session, notifier: Notifier, context: TenantContext, membership_id: uuid.UUID
 ) -> None:

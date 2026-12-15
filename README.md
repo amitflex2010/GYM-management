@@ -2,8 +2,9 @@
 
 Multi-tenant gym management SaaS. The plan is in
 [GymFlow_End_to_End_Sprint_Roadmap.md](GymFlow_End_to_End_Sprint_Roadmap.md).
-Current state: **Sprint 14 (admin portal)**. Payments and check-ins are recorded by staff; there
-is no payment gateway, no access devices and no member sign-in yet. Email needs setting up first.
+Current state: **Sprint 15 (member portal)**. Payments and check-ins are recorded by staff; there
+is no payment gateway and no access devices. Members sign in to see their own information. Email
+needs setting up first.
 
 ## Requirements
 
@@ -70,6 +71,20 @@ renewals and (for owners and admins) collections. **Today** is the front desk's 
 hours, classes and check-ins on one line, then who to speak to. Trainers start there. The sidebar
 offers only what your role may do (the server checks every request again). Each screen has its own
 address, so reload, back and bookmarks work.
+
+## The member portal
+
+A member signs in with their own email and password and sees only their own information: Home
+(membership, days left, what they owe), Classes (book, join the waiting list, cancel), Payments
+(invoices and payments; there is no online payment, it is taken at the front desk), Visits,
+Workouts and Messages. Booking and cancelling follow the same rules as at the front desk (the gym's
+limits, eligibility, capacity and waiting list).
+
+Staff with permission to manage members open a member and choose **Invite to the portal**. The
+member needs an email address; they get a link to choose a password (the same link flow as staff
+invitations) and **Remove access** ends it. The portal never takes a member id from the address:
+the member is found from the signed-in account, so there is no one else's record to ask for. The
+AI assistant is not offered to members yet.
 
 ## Everyday commands
 

@@ -1,13 +1,14 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { ApiError, send, upload } from "./api";
 import { MemberVisits } from "./Attendance";
+import { initials } from "./icons";
 import { Dues, MemberBilling, Reports } from "./Billing";
 import { MemberBookings } from "./Classes";
 import { MemberWorkouts } from "./Workouts";
 import { Memberships, Renewals } from "./Memberships";
 import { href } from "./route";
 import { MemberTrainer } from "./Staff";
-import { BranchPicker, Chip, Loading, Section, submit, useAction, useResource, type Can } from "./ui";
+import { BranchPicker, Chip, Loading, Section, submit, Tabs, useAction, useResource, type Can, type Tab } from "./ui";
 
 interface Branch {
   id: string;
@@ -165,10 +166,17 @@ function List(props: {
 
   return (
     <Section title="Members">
-      {props.onAdd && <button onClick={props.onAdd}>Register member</button>}
-      <button onClick={props.onRenewals}>Renewals</button>
-      {props.onDues && <button onClick={props.onDues}>Dues</button>}
-      {props.onReports && <button onClick={props.onReports}>Financial report</button>}
+      <div className="actions">
+        {props.onAdd && (
+          <button className="button primary" onClick={props.onAdd}>
+            Register member
+          </button>
+        )}
+        <button onClick={props.onRenewals}>Renewals</button>
+        {props.onDues && <button onClick={props.onDues}>Dues</button>}
+        {props.onReports && <button onClick={props.onReports}>Financial report</button>}
+      </div>
+      <div className="toolbar">
       <form onSubmit={search}>
         <label>
           Name, phone, email or number <input name="q" maxLength={100} />
@@ -207,6 +215,7 @@ function List(props: {
           <option value="joined">joining date</option>
         </select>
       </label>
+      </div>
       {error && <p role="alert">{error}</p>}
       {data && <p>{data.total} members</p>}
       {!data && !error && <Loading label="Loading members" />}
@@ -315,7 +324,7 @@ function Register(props: {
     <Section title="Register member">
       <button onClick={() => props.onDone("")}>Cancel</button>
       {props.branches.length === 0 && <p>Add an active branch in Settings first.</p>}
-      <form onSubmit={save}>
+      <form className="form-grid" onSubmit={save}>
         <HomeBranch branches={props.branches} />
         <label>
           Start as{" "}
@@ -408,15 +417,185 @@ function Profile(props: {
     (to) => senior || !["suspended", "archived"].some((s) => s === to || s === data.status),
   );
   const editable = manage && data.status !== "archived";
+  const can = props.can;
+  const touched = () => setVersion((v) => v + 1);
+
+  const tabs: Tab[] = [
+    {
+      id: "overview",
+      label: "Overview",
+      content: () => (
+        <>
+          {statusActions()}
+          <Panel>
+            <MemberTrainer
+              base={props.base}
+              path={path}
+              branchId={data.home_branch_id}
+              can={can}
+              onChange={() => void changed()}
+            />
+          </Panel>
+          <Panel>
+            <PortalAccess path={path} email={data.email} editable={editable} onChange={touched} />
+            <ReminderChoice path={path} editable={editable} />
+          </Panel>
+        </>
+      ),
+    },
+    {
+      id: "membership",
+      label: "Membership",
+      content: () => (
+        <>
+          <Panel>
+            <Memberships
+              base={props.base}
+              path={path}
+              branches={props.branches}
+              can={can}
+              onChange={() => void changed()}
+            />
+          </Panel>
+        </>
+      ),
+    },
+    ...(can.has("billing:read")
+      ? [
+          {
+            id: "billing",
+            label: "Billing",
+            content: () => (
+              <Panel>
+                <MemberBilling
+                  base={props.base}
+                  path={path}
+                  can={can}
+                  version={version}
+                  onChange={() => void changed()}
+                />
+              </Panel>
+            ),
+          },
+        ]
+      : []),
+    ...(can.has("attendance:read") || can.has("class:read") || can.has("workout:manage")
+      ? [
+          {
+            id: "activity",
+            label: "Visits and classes",
+            content: () => (
+              <>
+                {can.has("attendance:read") && (
+                  <Panel>
+                    <MemberVisits path={path} />
+                  </Panel>
+                )}
+                {can.has("class:read") && (
+                  <Panel>
+                    <MemberBookings path={path} />
+                  </Panel>
+                )}
+                {can.has("workout:manage") && (
+                  <Panel>
+                    <WorkoutsToggle base={props.base} memberId={props.id} />
+                  </Panel>
+                )}
+              </>
+            ),
+          },
+        ]
+      : []),
+    {
+      id: "profile",
+      label: "Profile and documents",
+      content: () => (
+        <>
+          <Section title="Profile">
+            <form className="form-grid" onSubmit={save}>
+              <HomeBranch
+                branches={props.branches}
+                value={data.home_branch_id}
+                disabled={!editable}
+              />
+              <Fields values={data} disabled={!editable} />
+              {editable && <button>Save member</button>}
+            </form>
+          </Section>
+          <div className="columns">
+            <Panel>
+              <Photo path={path} editable={editable} onChange={touched} />
+            </Panel>
+            {manage && (
+              <Panel>
+                <Documents
+                  base={props.base}
+                  path={path}
+                  editable={editable}
+                  senior={senior}
+                  onChange={touched}
+                />
+              </Panel>
+            )}
+          </div>
+        </>
+      ),
+    },
+    {
+      id: "history",
+      label: "History",
+      content: () => (
+        <Panel>
+          <History key={version} path={path} />
+        </Panel>
+      ),
+    },
+  ];
 
   return (
-    <Section title={`${data.code} ${data.full_name}`}>
+    <>
       <button onClick={props.onBack}>Back to list</button>
-      <p>
-        Status: <strong>{data.status}</strong>. Joined {data.joined_on}.
-      </p>
-      {manage && offered.length > 0 && (
-        <div>
+      <Section title={`${data.code} ${data.full_name}`}>
+        <div className="hero">
+          <span className="avatar" aria-hidden="true">
+            {initials(data.full_name)}
+          </span>
+          <dl>
+            <div>
+              <dt>Status</dt>
+              <dd>
+                <Chip tone={TONE[data.status]}>{data.status}</Chip>
+              </dd>
+            </div>
+            <div>
+              <dt>Phone</dt>
+              <dd>{data.phone}</dd>
+            </div>
+            <div>
+              <dt>Email</dt>
+              <dd>{data.email ?? "Not given"}</dd>
+            </div>
+            <div>
+              <dt>Home branch</dt>
+              <dd>{props.branches.find((b) => b.id === data.home_branch_id)?.name ?? "-"}</dd>
+            </div>
+            <div>
+              <dt>Joined</dt>
+              <dd>{data.joined_on}</dd>
+            </div>
+          </dl>
+        </div>
+        {note}
+      </Section>
+      <Tabs label="Member" tabs={tabs} />
+    </>
+  );
+
+  function statusActions() {
+    return (
+      manage && offered.length > 0 && (
+        <Section title="Status">
+          <div className="toolbar">
           <label>
             Reason (required to suspend){" "}
             <input value={reason} maxLength={500} onChange={(e) => setReason(e.target.value)} />
@@ -435,60 +614,15 @@ function Profile(props: {
               Set {to}
             </button>
           ))}
-        </div>
-      )}
-      <Memberships
-        base={props.base}
-        path={path}
-        branches={props.branches}
-        can={props.can}
-        onChange={() => void changed()}
-      />
-      {props.can.has("billing:read") && (
-        <MemberBilling
-          base={props.base}
-          path={path}
-          can={props.can}
-          version={version}
-          onChange={() => void changed()}
-        />
-      )}
-      <MemberTrainer
-        base={props.base}
-        path={path}
-        branchId={data.home_branch_id}
-        can={props.can}
-        onChange={() => void changed()}
-      />
-      {props.can.has("attendance:read") && <MemberVisits path={path} />}
-      {props.can.has("class:read") && <MemberBookings path={path} />}
-      {props.can.has("workout:manage") && <WorkoutsToggle base={props.base} memberId={props.id} />}
-      <ReminderChoice path={path} editable={editable} />
-      <PortalAccess path={path} email={data.email} editable={editable} onChange={() => setVersion((v) => v + 1)} />
-      <h3>Profile</h3>
-      <form onSubmit={save}>
-        <HomeBranch
-          branches={props.branches}
-          value={data.home_branch_id}
-          disabled={!editable}
-        />
-        <Fields values={data} disabled={!editable} />
-        {editable && <button>Save member</button>}
-      </form>
-      {note}
-      <Photo path={path} editable={editable} onChange={() => setVersion((v) => v + 1)} />
-      {manage && (
-        <Documents
-          base={props.base}
-          path={path}
-          editable={editable}
-          senior={senior}
-          onChange={() => setVersion((v) => v + 1)}
-        />
-      )}
-      <History key={version} path={path} />
-    </Section>
-  );
+          </div>
+        </Section>
+      )
+    );
+  }
+}
+
+function Panel({ children }: { children: ReactNode }) {
+  return <div className="panel">{children}</div>;
 }
 
 const PORTAL_STATE: Record<string, string> = {

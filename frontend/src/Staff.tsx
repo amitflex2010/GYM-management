@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { send } from "./api";
 import { Pages } from "./Billing";
-import { BranchPicker, Section, submit, useAction, useResource, type Can } from "./ui";
+import { BranchPicker, Section, submit, useAction, useResource, type Can, Tabs, Chip } from "./ui";
+import { initials } from "./icons";
 
 interface Branch {
   id: string;
@@ -78,16 +79,27 @@ export function Staff({ gymId, viewer }: { gymId: string; viewer: Viewer }) {
     );
   }
   return (
-    <div>
-      {viewer.isTrainer && <MyMembers base={base} />}
-      <MyShifts base={base} />
-      {viewer.can.has("staff:read") && (
-        <>
-          <StaffList base={base} branches={branches.data ?? []} viewer={viewer} open={setSelected} />
-          <Rota base={base} branches={branches.data ?? []} />
-        </>
-      )}
-    </div>
+    <Tabs
+      label="Staff"
+      tabs={[
+        ...(viewer.isTrainer
+          ? [{ id: "members", label: "My members", content: () => <MyMembers base={base} /> }]
+          : []),
+        ...(viewer.can.has("staff:read")
+          ? [
+              {
+                id: "staff",
+                label: "Staff",
+                content: () => (
+                  <StaffList base={base} branches={branches.data ?? []} viewer={viewer} open={setSelected} />
+                ),
+              },
+              { id: "rota", label: "Weekly rota", content: () => <Rota base={base} branches={branches.data ?? []} /> },
+            ]
+          : []),
+        { id: "hours", label: "My working hours", content: () => <MyShifts base={base} /> },
+      ]}
+    />
   );
 }
 
@@ -113,15 +125,23 @@ function StaffList(props: {
   return (
     <Section title="Staff">
       {list.error && <p role="alert">{list.error}</p>}
-      <ul>
+      <ul className="rows">
         {list.data?.items.map((p) => (
           <li key={p.id}>
-            <strong>{p.full_name}</strong> — {roleNames(p.roles, props.branches)}
-            {p.job_title && `, ${p.job_title}`}
-            {p.specializations.length > 0 && `; ${p.specializations.join(", ")}`}
-            {p.members > 0 && `; trains ${p.members}`}
-            {p.status !== "active" && ` [account ${p.status}]`}
-            {p.engagement_status !== "active" && ` [${words(p.engagement_status)}]`}{" "}
+            <span className="avatar" aria-hidden="true">
+              {initials(p.full_name)}
+            </span>
+            <span className="grow">
+              <strong>{p.full_name}</strong>
+              <small>
+                {roleNames(p.roles, props.branches)}
+                {p.job_title && `, ${p.job_title}`}
+                {p.specializations.length > 0 && `; ${p.specializations.join(", ")}`}
+                {p.members > 0 && `; trains ${p.members}`}
+              </small>
+            </span>
+            {p.status !== "active" && <Chip tone="warn">account {p.status}</Chip>}
+            {p.engagement_status !== "active" && <Chip tone="warn">{words(p.engagement_status)}</Chip>}
             {manage && p.manageable && <button onClick={() => props.open(p.id)}>Manage</button>}
           </li>
         ))}

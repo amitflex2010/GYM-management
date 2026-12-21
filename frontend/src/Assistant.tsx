@@ -1,6 +1,7 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { send } from "./api";
-import { Section, submit, useResource } from "./ui";
+import { Icon } from "./icons";
+import { submit, useResource } from "./ui";
 
 interface Conversation {
   id: string;
@@ -19,6 +20,12 @@ export function Assistant({ gymId }: { gymId: string }) {
   const [text, setText] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+
+  const log = useRef<HTMLDivElement>(null);
+  // The newest message is the one being read.
+  useEffect(() => {
+    if (log.current) log.current.scrollTop = log.current.scrollHeight;
+  }, [current, asking, error]);
 
   async function exchange(work: () => Promise<Conversation>) {
     setError("");
@@ -71,79 +78,107 @@ export function Assistant({ gymId }: { gymId: string }) {
   }
 
   return (
-    <div>
-      <Section title="Assistant">
-        <p>
-          Your questions, and the gym records needed to answer them, are sent to OpenAI. Check
-          answers that matter against the records.
-        </p>
-        {!current && !asking && (
-          <ul>
-            {about.data?.examples.map((example) => (
-              <li key={example}>
-                <button onClick={() => setText(example)}>{example}</button>
-              </li>
-            ))}
-          </ul>
-        )}
-        <div aria-live="polite">
+    <div className="chat">
+      <aside className="panel chat-list" aria-label="Your conversations">
+        <button type="button" className="button primary" disabled={busy} onClick={() => setCurrent(null)}>
+          New conversation
+        </button>
+        {list.data && !list.data.length && <p className="empty">Past conversations appear here.</p>}
+        <ul>
+          {list.data?.map((c) => (
+            <li key={c.id}>
+              <button
+                type="button"
+                disabled={busy}
+                aria-current={c.id === current?.id ? "true" : undefined}
+                title={c.title}
+                onClick={() => open(c.id)}
+              >
+                {c.title}
+              </button>
+            </li>
+          ))}
+        </ul>
+      </aside>
+      <section className="panel chat-main" aria-label="Assistant">
+        <div className="chat-head">
+          <span className="tile">
+            <Icon name="assistant" />
+          </span>
+          <div>
+            <strong>GymFlow assistant</strong>
+            <small>
+              Your questions, and the gym records needed to answer them, are sent to OpenAI. Check
+              answers that matter against the records.
+            </small>
+          </div>
+          {current && (
+            <button type="button" disabled={busy} onClick={() => void remove(current.id)}>
+              Delete chat
+            </button>
+          )}
+        </div>
+        <div className="chat-log" ref={log} aria-live="polite">
+          {!current && !asking && (
+            <div className="suggestions">
+              <p>Ask about your gym in plain words, for example:</p>
+              {about.data?.examples.map((example) => (
+                <button type="button" key={example} onClick={() => setText(example)}>
+                  {example}
+                </button>
+              ))}
+            </div>
+          )}
           {current?.messages.map((m, i) => (
-            <p key={i} style={{ whiteSpace: "pre-wrap" }}>
-              <strong>{m.role === "user" ? "You" : "Assistant"}:</strong> {m.text}
+            <p key={i} className={m.role === "user" ? "bubble user" : "bubble bot"}>
+              <span className="sr-only">{m.role === "user" ? "You: " : "Assistant: "}</span>
+              {m.text}
             </p>
           ))}
           {asking && (
             <>
-              <p>
-                <strong>You:</strong> {asking}
+              <p className="bubble user">{asking}</p>
+              <p className="bubble bot typing" role="status">
+                <span className="sr-only">Thinking</span>
+                <i />
+                <i />
+                <i />
               </p>
-              <p>Thinking…</p>
             </>
           )}
+          {current?.pending && (
+            <div className="confirm">
+              <p>
+                <strong>{current.pending.summary}</strong>
+              </p>
+              <button type="button" className="button primary" disabled={busy} onClick={() => decide(true)}>
+                Confirm
+              </button>
+              <button type="button" disabled={busy} onClick={() => decide(false)}>
+                Cancel
+              </button>
+            </div>
+          )}
+          {error && <p role="alert">{error}</p>}
         </div>
-        {current?.pending && (
-          <p>
-            <strong>{current.pending.summary}</strong>{" "}
-            <button disabled={busy} onClick={() => decide(true)}>
-              Confirm
-            </button>
-            <button disabled={busy} onClick={() => decide(false)}>
-              Cancel
-            </button>
-          </p>
-        )}
-        {error && <p role="alert">{error}</p>}
-        <form onSubmit={ask}>
-          <label>
-            Message{" "}
-            <input value={text} maxLength={2000} onChange={(e) => setText(e.target.value)} />
-          </label>
+        <form className="composer" onSubmit={ask}>
+          <textarea
+            aria-label="Message"
+            placeholder="Type a message. Enter sends, Shift+Enter starts a new line."
+            rows={2}
+            value={text}
+            maxLength={2000}
+            onChange={(e) => setText(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+                e.preventDefault();
+                e.currentTarget.form?.requestSubmit();
+              }
+            }}
+          />
           <button disabled={busy || !text.trim()}>Send</button>
         </form>
-        {current && (
-          <p>
-            <button disabled={busy} onClick={() => setCurrent(null)}>
-              New conversation
-            </button>
-            <button disabled={busy} onClick={() => void remove(current.id)}>
-              Delete this conversation
-            </button>
-          </p>
-        )}
-      </Section>
-      {!!list.data?.length && (
-        <Section title="Your conversations">
-          <ul>
-            {list.data.map((c) => (
-              <li key={c.id}>
-                <button disabled={busy} onClick={() => open(c.id)}>
-                  {c.title}
-                </button>
-              </li>
-            ))}
-          </ul>
-        </Section>
-      )}
+      </section>
     </div>
   );
 }

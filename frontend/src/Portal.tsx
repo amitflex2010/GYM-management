@@ -196,7 +196,8 @@ function StaffPortal(props: { me: Me; onSignOut: () => void; onChange: () => voi
           ) : entry && access ? (
             // A new key per gym and page: nothing from one gym can linger on another's screen.
             <Screen
-              key={`${gym.tenant.id}/${entry.page}/${route.item}`}
+              // Settings keeps its tabs in the address; a change of tab must not rebuild the page.
+              key={`${gym.tenant.id}/${entry.page}/${entry.page === "settings" ? "" : route.item}`}
               gym={gym}
               page={entry.page}
               item={route.item}
@@ -246,7 +247,14 @@ function Screen(props: { gym: Gym; page: string; item: string; access: Access })
       />
     ),
     reminders: () => <Notifications gymId={id} />,
-    settings: () => <GymSettings gymId={id} can={can} />,
+    settings: () => (
+      <GymSettings
+        gymId={id}
+        can={can}
+        tab={props.item}
+        onTab={(tab) => (window.location.hash = href(id, "settings", tab))}
+      />
+    ),
     assistant: () => <Assistant gymId={id} />,
     "ai-access": () => <AiAccess gymId={id} />,
   };

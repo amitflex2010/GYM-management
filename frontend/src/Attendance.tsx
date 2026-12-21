@@ -1,7 +1,10 @@
 import { useRef, useState } from "react";
 import { send } from "./api";
 import { Pages } from "./Billing";
-import { BranchPicker, Section, submit, useResource, type Can } from "./ui";
+import { day } from "./branch";
+import { Bars } from "./charts";
+import { initials } from "./icons";
+import { BranchPicker, Chip, Section, submit, Tabs, useResource, type Can } from "./ui";
 
 interface Branch {
   id: string;
@@ -46,29 +49,111 @@ export function Attendance({ gymId, can }: { gymId: string; can: Can }) {
   const base = `/tenants/${gymId}`;
   const branches = useResource<Branch[]>(`${base}/branches`);
   const [chosen, setChosen] = useState("");
-  const [version, setVersion] = useState(0);
   const open = branches.data?.filter((b) => b.status === "active") ?? [];
   const branchId = chosen || (open[0]?.id ?? "");
 
   return (
     <div>
       {branches.error && <p role="alert">{branches.error}</p>}
-      <BranchPicker branches={branches.data ? open : undefined} value={branchId} onChange={setChosen} />
+      <div className="toolbar">
+        <BranchPicker branches={branches.data ? open : undefined} value={branchId} onChange={setChosen} />
+      </div>
       {branches.data && !open.length && <p className="empty">Add a branch under Settings first.</p>}
-      {branchId && (
-        <>
-          {can.has("attendance:record") && (
-            <Desk
-              key={branchId}
-              base={base}
-              branchId={branchId}
-              onChange={() => setVersion((v) => v + 1)}
-            />
-          )}
-          <Day key={`day ${branchId} ${version}`} base={base} branchId={branchId} can={can} />
-          <History key={`all ${branchId} ${version}`} base={base} branchId={branchId} />
-        </>
+      {branchId && <Floor key={branchId} base={base} branchId={branchId} can={can} />}
+    </div>
+  );
+}
+
+/** One branch: the desk, how the day is going, and who came. */
+function Floor({ base, branchId, can }: { base: string; branchId: string; can: Can }) {
+  const summary = useResource<Summary>(`${base}/attendance/summary?branch_id=${branchId}`);
+  const [version, setVersion] = useState(0);
+  const data = summary.data;
+  const record = can.has("attendance:record");
+  const changed = () => {
+    setVersion((v) => v + 1);
+    void summary.reload();
+  };
+
+  return (
+    <>
+      {summary.error && <p role="alert">{summary.error}</p>}
+      {data && (
+        <dl className="heroes small">
+          <Figure label="Visits today" value={data.visits} />
+          <Figure label="Members today" value={data.members} tone="emerald" />
+          <Figure label="Not checked out" value={data.not_checked_out} tone="amber" />
+        </dl>
       )}
+      {record && <Desk base={base} branchId={branchId} onChange={changed} />}
+      {data && (
+        <div className="columns">
+          <Section title="Arrivals by hour today" icon="clock">
+            {data.by_hour.length ? (
+              <Bars
+                caption="Check-ins by hour today"
+                format={String}
+                points={data.by_hour.map((h) => ({
+                  key: String(h.hour),
+                  label: `${String(h.hour).padStart(2, "0")}h`,
+                  value: h.visits,
+                }))}
+              />
+            ) : (
+              <p className="empty">Nobody has checked in yet today.</p>
+            )}
+          </Section>
+          <Section title="Last 7 days" icon="trend" tone="emerald">
+            {data.last_7_days.length ? (
+              <Bars
+                caption="Visits per day, last 7 days"
+                format={String}
+                points={data.last_7_days.map((d) => ({
+                  key: d.date,
+                  label: day(d.date, { weekday: "short" }),
+                  value: d.visits,
+                }))}
+              />
+            ) : (
+              <p className="empty">No visits this week.</p>
+            )}
+          </Section>
+        </div>
+      )}
+      <Tabs
+        label="Visits"
+        tabs={[
+          {
+            id: "today",
+            label: "Today's visits",
+            content: () =>
+              data && (
+                <TodayList
+                  key={version}
+                  base={base}
+                  branchId={branchId}
+                  date={data.date}
+                  editable={record}
+                  onChange={summary.reload}
+                />
+              ),
+          },
+          {
+            id: "history",
+            label: "Attendance history",
+            content: () => <History base={base} branchId={branchId} />,
+          },
+        ]}
+      />
+    </>
+  );
+}
+
+function Figure(props: { label: string; value: number; tone?: "emerald" | "amber" }) {
+  return (
+    <div className={props.tone ? `stat ${props.tone}` : "stat"}>
+      <dt>{props.label}</dt>
+      <dd>{props.value}</dd>
     </div>
   );
 }
@@ -110,8 +195,8 @@ function Desk(props: { base: string; branchId: string; onChange: () => void }) {
   };
 
   return (
-    <Section title="Check in">
-      <form onSubmit={find}>
+    <Section title="Check in" icon="checkin">
+      <form className="toolbar search" onSubmit={find}>
         <label>
           Name, phone or member number <input ref={input} name="q" minLength={2} maxLength={100} required />
         </label>
@@ -142,7 +227,7 @@ function Candidates(props: {
     <>
       {found.error && <p role="alert">{found.error}</p>}
       {found.data?.length === 0 && <p>Nobody found.</p>}
-      <ul>
+      <ul className="rows">
         {found.data?.map((m) => (
           <Found key={m.member_id} member={m} onCheckIn={props.onCheckIn} />
         ))}
@@ -160,11 +245,23 @@ function Found(props: {
 
   return (
     <li>
-      {m.member_code} {m.full_name} ({m.status}, {m.home_branch}) —{" "}
-      {m.allowed ? m.reason : <strong>Not allowed: {m.reason}</strong>}{" "}
-      {m.allowed && <button onClick={() => props.onCheckIn(m)}>Check in</button>}
+      <span className="avatar" aria-hidden="true">
+        {initials(m.full_name)}
+      </span>
+      <span className="grow">
+        <strong>{m.full_name}</strong>
+        <small>
+          {m.member_code}, {m.home_branch}, {m.status}. {m.reason}
+        </small>
+      </span>
+      <Chip tone={m.allowed ? "good" : "bad"}>{m.allowed ? "Allowed" : "Not allowed"}</Chip>
+      {m.allowed && (
+        <button className="button primary" onClick={() => props.onCheckIn(m)}>
+          Check in
+        </button>
+      )}
       {m.may_override && (
-        <>
+        <span className="wide actions">
           <label>
             Reason to admit anyway{" "}
             <input value={reason} maxLength={500} onChange={(e) => setReason(e.target.value)} />
@@ -172,7 +269,7 @@ function Found(props: {
           <button disabled={!reason.trim()} onClick={() => props.onCheckIn(m, reason)}>
             Admit anyway
           </button>
-        </>
+        </span>
       )}
     </li>
   );
@@ -191,7 +288,7 @@ function useActions(base: string, reload: () => Promise<void>) {
 
 export function VisitList(props: { visits: Visit[]; act?: Act }) {
   return (
-    <ul>
+    <ul className="rows">
       {props.visits.map((v) => (
         <VisitRow key={v.id} visit={v} act={props.act} />
       ))}
@@ -204,14 +301,28 @@ function VisitRow({ visit: v, act }: { visit: Visit; act?: Act }) {
 
   return (
     <li>
-      {v.visit_date} {v.in_time}
-      {v.out_time && `–${v.out_time} (${v.duration_minutes} min)`} — {v.member_code} {v.full_name},{" "}
-      {v.branch_name}
-      {v.override_reason && ` — admitted: “${v.override_reason}”`}
-      {v.cancel_reason && ` — cancelled: “${v.cancel_reason}”`}
+      <span className="avatar" aria-hidden="true">
+        {initials(v.full_name)}
+      </span>
+      <span className="grow">
+        <strong>{v.full_name}</strong>
+        <small>
+          {v.member_code}, {v.branch_name}. {day(v.visit_date, { day: "numeric", month: "short" })},{" "}
+          {v.in_time}
+          {v.out_time && ` to ${v.out_time} (${v.duration_minutes} min)`}
+          {v.override_reason && `. Admitted: ${v.override_reason}`}
+          {v.cancel_reason && `. Cancelled: ${v.cancel_reason}`}
+        </small>
+      </span>
+      {v.cancel_reason ? (
+        <Chip tone="bad">Cancelled</Chip>
+      ) : v.out_time ? (
+        <Chip>Left</Chip>
+      ) : (
+        <Chip tone="good">Checked in</Chip>
+      )}
       {act && !v.cancel_reason && (
         <>
-          {" "}
           {!v.out_time && <button onClick={() => act(v, "check-out")}>Check out</button>}
           <details>
             <summary>Mistake?</summary>
@@ -226,43 +337,6 @@ function VisitRow({ visit: v, act }: { visit: Visit; act?: Act }) {
         </>
       )}
     </li>
-  );
-}
-
-function Day(props: { base: string; branchId: string; can: Can }) {
-  const summary = useResource<Summary>(
-    `${props.base}/attendance/summary?branch_id=${props.branchId}`,
-  );
-  const data = summary.data;
-
-  return (
-    <Section title="Today">
-      {summary.error && <p role="alert">{summary.error}</p>}
-      {data && (
-        <>
-          <p>
-            <strong>Visits on {data.date}: {data.visits}</strong>. Members: {data.members}. Without a
-            check-out: {data.not_checked_out}.
-          </p>
-          {data.by_hour.length > 0 && (
-            <p>
-              By hour:{" "}
-              {data.by_hour
-                .map((h) => `${String(h.hour).padStart(2, "0")}:00 (${h.visits})`)
-                .join(", ")}
-            </p>
-          )}
-          <p>Last 7 days: {data.last_7_days.map((d) => d.visits).join(", ")}</p>
-          <TodayList
-            base={props.base}
-            branchId={props.branchId}
-            date={data.date}
-            editable={props.can.has("attendance:record")}
-            onChange={summary.reload}
-          />
-        </>
-      )}
-    </Section>
   );
 }
 
@@ -285,6 +359,7 @@ function TodayList(props: {
     <>
       {note}
       {list.error && <p role="alert">{list.error}</p>}
+      {list.data?.total === 0 && <p className="empty">No visits yet today.</p>}
       <VisitList visits={list.data?.items ?? []} act={props.editable ? act : undefined} />
       <Pages page={page} total={list.data?.total ?? 0} set={setPage} />
     </>
@@ -303,20 +378,21 @@ function History(props: { base: string; branchId: string }) {
   };
 
   return (
-    <details>
-      <summary>Attendance history</summary>
-      <label>
-        From{" "}
-        <input type="date" value={period.first} onChange={(e) => change("first", e.target.value)} />
-      </label>
-      <label>
-        To <input type="date" value={period.last} onChange={(e) => change("last", e.target.value)} />
-      </label>
+    <Section title="Attendance history" icon="clock">
+      <div className="toolbar">
+        <label>
+          From{" "}
+          <input type="date" value={period.first} onChange={(e) => change("first", e.target.value)} />
+        </label>
+        <label>
+          To <input type="date" value={period.last} onChange={(e) => change("last", e.target.value)} />
+        </label>
+      </div>
       {list.error && <p role="alert">{list.error}</p>}
       {list.data && <p>{list.data.total} check-ins</p>}
       <VisitList visits={list.data?.items ?? []} />
       <Pages page={page} total={list.data?.total ?? 0} set={setPage} />
-    </details>
+    </Section>
   );
 }
 

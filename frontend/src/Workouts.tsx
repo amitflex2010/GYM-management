@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { send } from "./api";
-import { Section, submit, useAction, useResource } from "./ui";
+import { Section, submit, useAction, useResource, Tabs } from "./ui";
 
 interface Exercise {
   id: string;
@@ -113,11 +113,16 @@ export function Workouts({ gymId, isTrainer }: { gymId: string; isTrainer: boole
     );
   }
   return (
-    <div>
-      {isTrainer && <MyMembers base={base} open={setMember} />}
-      <Plans base={base} />
-      <Exercises base={base} />
-    </div>
+    <Tabs
+      label="Workouts"
+      tabs={[
+        ...(isTrainer
+          ? [{ id: "members", label: "My members", content: () => <MyMembers base={base} open={setMember} /> }]
+          : []),
+        { id: "plans", label: "Plans", content: () => <Plans base={base} /> },
+        { id: "exercises", label: "Exercise library", content: () => <Exercises base={base} /> },
+      ]}
+    />
   );
 }
 

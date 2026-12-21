@@ -31,6 +31,7 @@ const permissions = (...granted: string[]) => ({ has: (p: string) => granted.inc
 test("saves the opening hours that were entered", async () => {
   const fetch = fakeApi();
   render(<GymSettings gymId="g1" can={permissions("config:manage")} />);
+  fireEvent.click(screen.getByRole("tab", { name: "Hours and rules" }));
 
   fireEvent.click(await screen.findByRole("button", { name: "Add opening time" }));
   fireEvent.change(screen.getByLabelText("Closes"), { target: { value: "21:00" } });
@@ -51,7 +52,8 @@ test("a branch-only admin starts on their branch and sees no gym-wide settings",
 
   expect(await screen.findByText("This branch follows the gym-wide hours.")).toBeTruthy();
   expect(screen.queryByRole("option", { name: "Whole gym" })).toBeNull();
-  expect(screen.queryByText("Gym profile")).toBeNull();
+  expect(screen.queryByRole("tab", { name: "Gym profile" })).toBeNull();
+  fireEvent.click(screen.getByRole("tab", { name: "Branches" }));
   expect(screen.queryByRole("button", { name: "Add branch" })).toBeNull();
   expect(fetch.mock.calls.some(([path]) => path.endsWith("/profile"))).toBe(false);
 });

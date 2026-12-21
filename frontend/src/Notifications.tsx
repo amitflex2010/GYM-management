@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { send } from "./api";
-import { Section, submit, useAction, useResource } from "./ui";
+import { Section, submit, useAction, useResource, Tabs, Chip } from "./ui";
 
 interface Settings {
   membership_expiry: boolean;
@@ -62,9 +62,16 @@ export function Notifications({ gymId }: { gymId: string }) {
     }, "Will be tried again at the next run.");
 
   return (
-    <div>
+    <>
       {settings.error && <p role="alert">{settings.error}</p>}
-      {current && (
+      <Tabs
+        label="Reminders"
+        tabs={[
+          {
+            id: "settings",
+            label: "What is sent",
+            content: () =>
+              current && (
         <Section title="Email reminders">
           {!current.email_configured && (
             <p role="status">Email is not set up on this server, so nothing is sent.</p>
@@ -142,8 +149,14 @@ export function Notifications({ gymId }: { gymId: string }) {
           </ul>
           {note}
         </Section>
-      )}
+              ),
+          },
+          {
+            id: "messages",
+            label: "Messages",
+            content: () => (
       <Section title="Messages">
+        {note}
         <label>
           Status{" "}
           <select
@@ -161,11 +174,19 @@ export function Notifications({ gymId }: { gymId: string }) {
         </label>
         {list.error && <p role="alert">{list.error}</p>}
         {list.data && !list.data.items.length && <p>No messages.</p>}
-        <ul>
+        <ul className="rows">
           {list.data?.items.map((n) => (
             <li key={n.id}>
-              {when(n.created_at)} {n.member_name}: {n.subject} — {n.status}
-              {n.error_code && ` (${n.error_code}, ${n.attempts} tries)`}{" "}
+              <span className="grow">
+                <strong>{n.member_name}</strong>
+                <small>
+                  {when(n.created_at)}. {n.subject}
+                  {n.error_code && ` (${n.error_code}, ${n.attempts} tries)`}
+                </small>
+              </span>
+              <Chip tone={n.status === "sent" ? "good" : n.status === "failed" ? "bad" : undefined}>
+                {n.status}
+              </Chip>
               {n.status === "failed" && <button onClick={() => retry(n.id)}>Retry</button>}
             </li>
           ))}
@@ -181,6 +202,10 @@ export function Notifications({ gymId }: { gymId: string }) {
           </p>
         )}
       </Section>
-    </div>
+            ),
+          },
+        ]}
+      />
+    </>
   );
 }

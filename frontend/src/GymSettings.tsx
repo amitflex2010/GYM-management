@@ -2,7 +2,7 @@ import { useState } from "react";
 import { send } from "./api";
 import { TaxSettings } from "./Billing";
 import { Plans } from "./Plans";
-import { Section, submit, useAction, useResource, type Can } from "./ui";
+import { Section, submit, Tabs, useAction, useResource, type Can, type Tab } from "./ui";
 
 interface Branch {
   id: string;
@@ -58,7 +58,13 @@ const CATEGORIES = [
 ];
 const TIME = "([01][0-9]|2[0-3]):[0-5][0-9]|24:00";
 
-export function GymSettings({ gymId, can }: { gymId: string; can: Can }) {
+export function GymSettings(props: {
+  gymId: string;
+  can: Can;
+  tab?: string;
+  onTab?: (id: string) => void;
+}) {
+  const { gymId, can } = props;
   const base = `/tenants/${gymId}`;
   const branches = useResource<Branch[]>(`${base}/branches`);
   const [branchId, setBranchId] = useState("");
@@ -67,40 +73,56 @@ export function GymSettings({ gymId, can }: { gymId: string; can: Can }) {
   const selected = branchId || (gymWide ? "" : (branches.data?.[0]?.id ?? ""));
   const scope = selected ? `${base}/branches/${selected}` : base;
 
-  return (
-    <div>
-      {gymWide && <Profile base={base} editable={can.has("tenant:update")} />}
-      {can.has("plan:manage") && gymWide && <Plans base={base} branches={branches.data ?? []} />}
-      {can.has("billing:admin") && gymWide && <TaxSettings base={base} />}
-      <Branches
-        base={base}
-        branches={branches.data ?? []}
-        manage={can.has("branch:manage")}
-        reload={branches.reload}
-      />
-      <Section title="Hours, holidays and rules">
-        <label>
-          Applies to{" "}
-          <select value={selected} onChange={(e) => setBranchId(e.target.value)}>
-            {gymWide && <option value="">Whole gym</option>}
-            {branches.data?.map((b) => (
-              <option key={b.id} value={b.id}>
-                {b.name}
-              </option>
-            ))}
-          </select>
-        </label>
-        {(selected || gymWide) && (
-          <div key={selected}>
-            <Hours scope={scope} isBranch={!!selected} />
-            <Holidays base={base} branchId={selected} />
-            <Policies scope={scope} isBranch={!!selected} />
-          </div>
-        )}
-      </Section>
-      {gymWide && <Lookups base={base} />}
-    </div>
+  const rules = () => (
+    <Section title="Hours, holidays and rules">
+      <label>
+        Applies to{" "}
+        <select value={selected} onChange={(e) => setBranchId(e.target.value)}>
+          {gymWide && <option value="">Whole gym</option>}
+          {branches.data?.map((b) => (
+            <option key={b.id} value={b.id}>
+              {b.name}
+            </option>
+          ))}
+        </select>
+      </label>
+      {(selected || gymWide) && (
+        <div key={selected}>
+          <Hours scope={scope} isBranch={!!selected} />
+          <Holidays base={base} branchId={selected} />
+          <Policies scope={scope} isBranch={!!selected} />
+        </div>
+      )}
+    </Section>
   );
+
+  const tabs: Tab[] = [
+    ...(gymWide
+      ? [{ id: "profile", label: "Gym profile", content: () => <Profile base={base} editable={can.has("tenant:update")} /> }]
+      : []),
+    { id: "hours", label: "Hours and rules", content: rules },
+    {
+      id: "branches",
+      label: "Branches",
+      content: () => (
+        <Branches
+          base={base}
+          branches={branches.data ?? []}
+          manage={can.has("branch:manage")}
+          reload={branches.reload}
+        />
+      ),
+    },
+    ...(can.has("plan:manage") && gymWide
+      ? [{ id: "plans", label: "Membership plans", content: () => <Plans base={base} branches={branches.data ?? []} /> }]
+      : []),
+    ...(can.has("billing:admin") && gymWide
+      ? [{ id: "tax", label: "Tax", content: () => <TaxSettings base={base} /> }]
+      : []),
+    ...(gymWide ? [{ id: "lists", label: "Lists", content: () => <Lookups base={base} /> }] : []),
+  ];
+
+  return <Tabs label="Settings" tabs={tabs} value={props.tab} onChange={props.onTab} />;
 }
 
 function Profile({ base, editable }: { base: string; editable: boolean }) {
@@ -117,7 +139,7 @@ function Profile({ base, editable }: { base: string; editable: boolean }) {
 
   return (
     <Section title="Gym profile">
-      <form onSubmit={save}>
+      <form className="form-grid" onSubmit={save}>
         {PROFILE_FIELDS.map(([name, label]) => (
           <label key={name}>
             {label}{" "}
@@ -158,10 +180,14 @@ function Branches(props: {
 
   return (
     <Section title="Branches">
-      <ul>
+      <ul className="rows">
         {props.branches.map((b) => (
           <li key={b.id}>
-            {b.name} ({b.code}) — {b.status}{" "}
+            <span className="grow">
+              <strong>{b.name}</strong>
+              <small>{b.code}</small>
+            </span>
+            <span className={b.status === "active" ? "chip good" : "chip"}>{b.status}</span>
             {props.manage && (
               <button
                 onClick={() =>
@@ -428,10 +454,11 @@ function Lookups({ base }: { base: string }) {
         </select>
       </label>
       {error && <p>{error}</p>}
-      <ul>
+      <ul className="rows">
         {data?.map((v) => (
           <li key={v.id}>
-            {v.label} {!v.is_active && "(retired) "}
+            <span className="grow">{v.label}</span>
+            {!v.is_active && <span className="chip">retired</span>}
             <button
               onClick={() =>
                 void run(async () => {

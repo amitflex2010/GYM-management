@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { send } from "./api";
 import { Pages } from "./Billing";
-import { Section, submit, useAction, useResource } from "./ui";
+import { Section, submit, useAction, useResource, Tabs } from "./ui";
 
 interface Token {
   id: string;
@@ -53,7 +53,13 @@ export function AiAccess({ gymId }: { gymId: string }) {
     }, "Revoked.");
 
   return (
-    <div>
+    <Tabs
+      label="AI access"
+      tabs={[
+        {
+          id: "tokens",
+          label: "Access tokens",
+          content: () => (
       <Section title="Access tokens">
         <p>
           A token lets an AI assistant look things up as you, in this gym only, at{" "}
@@ -71,7 +77,7 @@ export function AiAccess({ gymId }: { gymId: string }) {
             </li>
           ))}
         </ul>
-        <form onSubmit={create}>
+        <form className="toolbar" onSubmit={create}>
           <label>
             Name <input name="name" required maxLength={100} placeholder="Front desk assistant" />
           </label>
@@ -101,11 +107,20 @@ export function AiAccess({ gymId }: { gymId: string }) {
           </div>
         )}
       </Section>
+          ),
+        },
+        {
+          id: "activity",
+          label: "Recent activity",
+          content: () => (
       <Section title="Recent activity">
         <button onClick={() => setRound(round + 1)}>Refresh</button>
         <Activity key={round} base={base} />
       </Section>
-    </div>
+          ),
+        },
+      ]}
+    />
   );
 }
 

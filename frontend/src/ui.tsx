@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useId, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from "react";
 import { send } from "./api";
 import { Icon, type IconName } from "./icons";
 
@@ -130,5 +130,59 @@ export function Loading({ label }: { label: string }) {
     <div className="loading" role="status">
       <span className="sr-only">{label}</span>
     </div>
+  );
+}
+
+export interface Tab {
+  id: string;
+  label: string;
+  content: () => ReactNode;
+}
+
+/** One part of a long screen at a time. Only the open part is built, so the rest asks for nothing.
+ *  Give `value` and `onChange` to keep the open tab somewhere else, such as the address. */
+export function Tabs(props: {
+  label: string;
+  tabs: Tab[];
+  value?: string;
+  onChange?: (id: string) => void;
+}) {
+  const [own, setOwn] = useState("");
+  const base = useId();
+  const open = props.tabs.find((t) => t.id === (props.value || own)) ?? props.tabs[0];
+  if (!open) return null;
+  const choose = (id: string) => (props.onChange ? props.onChange(id) : setOwn(id));
+
+  const move = (event: KeyboardEvent<HTMLDivElement>) => {
+    const step = event.key === "ArrowRight" ? 1 : event.key === "ArrowLeft" ? -1 : 0;
+    if (!step) return;
+    event.preventDefault();
+    const next = (props.tabs.indexOf(open) + step + props.tabs.length) % props.tabs.length;
+    choose(props.tabs[next].id);
+    (event.currentTarget.children[next] as HTMLElement).focus();
+  };
+
+  return (
+    <>
+      <div className="tabs" role="tablist" aria-label={props.label} onKeyDown={move}>
+        {props.tabs.map((t) => (
+          <button
+            key={t.id}
+            type="button"
+            role="tab"
+            id={`${base}-${t.id}`}
+            aria-selected={t === open}
+            aria-controls={`${base}-panel`}
+            tabIndex={t === open ? 0 : -1}
+            onClick={() => choose(t.id)}
+          >
+            {t.label}
+          </button>
+        ))}
+      </div>
+      <div role="tabpanel" id={`${base}-panel`} aria-labelledby={`${base}-${open.id}`} key={open.id}>
+        {open.content()}
+      </div>
+    </>
   );
 }

@@ -252,7 +252,7 @@ function Figures({ gymId, access, here }: { gymId: string; access: Access; here:
 }
 
 /** What was collected in each of the last six months. Only rendered for those who may see it. */
-function Months(props: {
+export function Months(props: {
   summary: (first: string, last: string) => string;
   today: string;
   format: (value: number) => string;

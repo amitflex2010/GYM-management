@@ -266,6 +266,7 @@ export function Renewals(props: {
 
   return (
     <Section title="Renewals">
+      <div className="toolbar">
       <button onClick={props.onBack}>Back to list</button>
       <label>
         Show{" "}
@@ -293,6 +294,7 @@ export function Renewals(props: {
           }}
         />
       </label>
+      </div>
       {list.error && <p role="alert">{list.error}</p>}
       {list.data && <p>{list.data.total} members</p>}
       {!!list.data?.items.length && (

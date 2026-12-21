@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
 import { send } from "./api";
+import { Donut } from "./charts";
+import { Months } from "./Dashboard";
 import { Section, submit, useAction, useResource, type Can } from "./ui";
 
 interface Invoice {
@@ -495,44 +497,107 @@ export function Reports(props: { base: string; onBack: () => void }) {
     setPage(1);
   };
 
+  const currency = data?.currency ?? "";
+  const money = (value: string | number) =>
+    currency
+      ? new Intl.NumberFormat(undefined, { style: "currency", currency }).format(Number(value))
+      : String(value);
+  const now = new Date();
+  const today = [now.getFullYear(), now.getMonth() + 1, now.getDate()]
+    .map((n) => String(n).padStart(2, "0"))
+    .join("-");
+
   return (
-    <Section title="Financial report">
-      <button onClick={props.onBack}>Back to list</button>
-      <label>
-        From <input type="date" value={period.first} onChange={(e) => change("first", e.target.value)} />
-      </label>
-      <label>
-        To <input type="date" value={period.last} onChange={(e) => change("last", e.target.value)} />
-      </label>
-      <p>Without dates: this month so far.</p>
+    <>
+      <div className="toolbar">
+        <button onClick={props.onBack}>Back to list</button>
+        <label>
+          From <input type="date" value={period.first} onChange={(e) => change("first", e.target.value)} />
+        </label>
+        <label>
+          To <input type="date" value={period.last} onChange={(e) => change("last", e.target.value)} />
+        </label>
+        <p className="empty">Without dates: this month so far.</p>
+      </div>
       {summary.error && <p role="alert">{summary.error}</p>}
       {data && (
-        <ul>
-          <li>
-            Collected: {data.collected} {data.currency}
-          </li>
-          <li>Refunded: {data.refunded}</li>
-          <li>Net collected: {data.net_collected}</li>
-          <li>Invoiced: {data.invoiced}</li>
-          <li>Credit notes: {data.credited}</li>
-          <li>Outstanding now (all periods): {data.outstanding}</li>
-          {data.by_method.map((m) => (
-            <li key={m.method}>
-              Received by {m.method}: {m.amount}
-            </li>
-          ))}
-        </ul>
+        <>
+          <dl className="heroes small">
+            {(
+              [
+                ["Net collected", data.net_collected, "emerald"],
+                ["Collected", data.collected, ""],
+                ["Refunded", data.refunded, "amber"],
+                ["Invoiced", data.invoiced, ""],
+                ["Credit notes", data.credited, ""],
+                ["Outstanding now (all periods)", data.outstanding, "amber"],
+              ] as const
+            ).map(([label, value, tone]) => (
+              <div key={label} className={tone ? `stat ${tone}` : "stat"}>
+                <dt>{label}</dt>
+                <dd>{money(value)}</dd>
+              </div>
+            ))}
+          </dl>
+          <div className="columns">
+            <Section
+              title={period.last ? `Six months to ${period.last}` : "Collected, last 6 months"}
+              icon="reports"
+            >
+              <Months
+                summary={(first, last) => `${props.base}/billing/summary?first=${first}&last=${last}`}
+                today={period.last || today}
+                format={money}
+              />
+            </Section>
+            <Section title="How people paid" icon="dues" tone="emerald">
+              {data.by_method.some((m) => Number(m.amount) > 0) ? (
+                <Donut
+                  format={money}
+                  parts={data.by_method.map((m) => ({
+                    key: m.method,
+                    label: m.method,
+                    value: Number(m.amount),
+                  }))}
+                />
+              ) : (
+                <p className="empty">No payments in this period.</p>
+              )}
+            </Section>
+          </div>
+        </>
       )}
-      <h3>Payments</h3>
-      <ul>
-        {receipts.data?.items.map((r) => (
-          <li key={r.code}>
-            {r.code} {r.received_on} — {r.full_name} — {r.amount} by {r.method_label}
-          </li>
-        ))}
-      </ul>
-      <Pages page={page} total={receipts.data?.total ?? 0} set={setPage} />
-    </Section>
+      <Section title="Payments" icon="money">
+        {receipts.data?.total === 0 && <p className="empty">No payments in this period.</p>}
+        {!!receipts.data?.items.length && (
+          <div className="table-scroll">
+            <table>
+              <thead>
+                <tr>
+                  <th>Receipt</th>
+                  <th>Date</th>
+                  <th>Member</th>
+                  <th>Method</th>
+                  <th className="amount">Amount</th>
+                </tr>
+              </thead>
+              <tbody>
+                {receipts.data.items.map((r) => (
+                  <tr key={r.code}>
+                    <td>{r.code}</td>
+                    <td>{r.received_on}</td>
+                    <td>{r.full_name}</td>
+                    <td>{r.method_label}</td>
+                    <td className="amount">{money(r.amount)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+        <Pages page={page} total={receipts.data?.total ?? 0} set={setPage} />
+      </Section>
+    </>
   );
 }
 

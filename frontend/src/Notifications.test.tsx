@@ -45,7 +45,8 @@ test("reminders are switched on and a failed message can be retried", async () =
     expiry_days: [7, 1],
     payment_due: false,
   });
-  fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+  fireEvent.click(screen.getByRole("tab", { name: "Messages" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Retry" }));
 
   await waitFor(() => expect(sent("POST")).toHaveLength(1));
   expect(sent("POST")[0][0]).toBe("/api/v1/tenants/g1/notifications/n1/retry");

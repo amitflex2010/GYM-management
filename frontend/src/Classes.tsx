@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { send } from "./api";
 import { Pages } from "./Billing";
-import { BranchPicker, Section, submit, useAction, useResource, type Can } from "./ui";
+import { BranchPicker, Section, submit, useAction, useResource, type Can, Tabs } from "./ui";
 
 interface Branch {
   id: string;
@@ -98,18 +98,26 @@ export function Classes({ gymId, viewer }: { gymId: string; viewer: ClassViewer 
     );
   }
   return (
-    <div>
-      {viewer.isTrainer && <MyClasses base={base} open={setSelected} />}
-      {viewer.can.has("class:read") && (
-        <Timetable base={base} viewer={viewer} open={setSelected} />
-      )}
-    </div>
+    <Tabs
+      label="Classes"
+      tabs={[
+        ...(viewer.isTrainer
+          ? [{ id: "mine", label: "My classes", content: () => <MyClasses base={base} open={setSelected} /> }]
+          : []),
+        ...(viewer.can.has("class:read")
+          ? [{ id: "timetable", label: "Timetable", content: () => <Timetable base={base} viewer={viewer} open={setSelected} /> }]
+          : []),
+        ...(viewer.can.has("class:manage") && viewer.gymWide
+          ? [{ id: "setup", label: "Class types and rules", content: () => <Setup base={base} /> }]
+          : []),
+      ]}
+    />
   );
 }
 
 function SessionLine({ session: s, open }: { session: ClassSession; open: (id: string) => void }) {
   return (
-    <li>
+    <li className="session">
       <button onClick={() => open(s.id)}>
         {s.starts}–{s.ends} {s.name}
       </button>{" "}
@@ -193,7 +201,6 @@ function Timetable(props: { base: string; viewer: ClassViewer; open: (id: string
           />
         )}
       </Section>
-      {manage && props.viewer.gymWide && <Setup base={props.base} />}
     </>
   );
 }

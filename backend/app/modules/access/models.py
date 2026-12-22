@@ -5,12 +5,14 @@ from datetime import datetime
 from enum import StrEnum
 
 from sqlalchemy import (
+    Boolean,
     CheckConstraint,
     DateTime,
     ForeignKey,
     ForeignKeyConstraint,
     String,
     UniqueConstraint,
+    false,
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -40,6 +42,8 @@ class TenantMembership(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     full_name: Mapped[str] = mapped_column(String(200))
     status: Mapped[str] = mapped_column(String(20), server_default=MembershipStatus.INVITED)
     accepted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Off unless an owner turns it on; owners always have it.
+    ai_access: Mapped[bool] = mapped_column(Boolean, server_default=false())
 
     user: Mapped[User] = relationship()
     assignments: Mapped[list["RoleAssignment"]] = relationship(

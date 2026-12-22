@@ -19,6 +19,7 @@ export interface Me {
   gyms: {
     tenant: { id: string; name: string };
     roles: { role: string; branch_id: string | null; permissions: string[] }[];
+    ai_access?: boolean;
   }[];
 }
 

@@ -45,6 +45,49 @@ def require_staff(context: access.TenantContext) -> None:
         raise ForbiddenError("Access tokens are for gym staff.")
 
 
+def has_ai_access(membership: TenantMembership) -> bool:
+    """Owners always; other staff only once an owner has turned it on for them."""
+    roles = {a.role for a in membership.assignments}
+    if not roles - {Role.MEMBER}:
+        return False
+    return Role.GYM_OWNER in roles or membership.ai_access
+
+
+def may_use_ai_access(context: access.TenantContext) -> bool:
+    return has_ai_access(context.membership)
+
+
+def require_ai_access(context: access.TenantContext) -> None:
+    if not may_use_ai_access(context):
+        raise ForbiddenError(
+            "AI access is not turned on for you. Ask the gym owner.", code="ai_access_off"
+        )
+
+
+def set_ai_access(
+    session: Session, context: access.TenantContext, membership_id: uuid.UUID, enabled: bool
+) -> TenantMembership:
+    """Only an owner decides. Turning it off ends the person's tokens at once."""
+    if not context.is_owner:
+        raise ForbiddenError("Only an owner can change AI access.")
+    tenants.get_tenant(session, context.tenant.id, lock=True)
+    person = session.scalars(
+        select(TenantMembership).where(
+            TenantMembership.tenant_id == context.tenant.id, TenantMembership.id == membership_id
+        )
+    ).one_or_none()
+    if person is None or not any(a.role != Role.MEMBER for a in person.assignments):
+        raise NotFoundError("Staff member not found.")
+    person.ai_access = enabled
+    if not enabled:
+        for token in session.scalars(
+            _active(select(AccessToken).where(AccessToken.membership_id == person.id))
+        ):
+            token.revoked_at, token.revoked_by_name = now(), context.membership.full_name
+    session.commit()
+    return person
+
+
 def _active(query):
     return query.where(AccessToken.revoked_at.is_(None), AccessToken.expires_at > now())
 
@@ -58,7 +101,7 @@ def create_token(
     allow_writes: bool,
 ) -> tuple[AccessToken, str]:
     """The secret is returned here once and cannot be read again."""
-    require_staff(context)
+    require_ai_access(context)
     tenants.get_tenant(session, context.tenant.id, lock=True)
     mine = _active(
         select(func.count())
@@ -146,8 +189,8 @@ def authenticate(session: Session, secret: str) -> Caller | None:
         context = access.resolve_context(session, user, token.tenant_id)
     except AppError:
         return None  # no longer a user of the gym, or the gym is not active
-    if not _is_staff(context):
-        return None
+    if not may_use_ai_access(context):
+        return None  # turned off since the token was made
     return Caller(token.id, token.allow_writes, context)
 
 

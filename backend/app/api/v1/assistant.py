@@ -14,13 +14,12 @@ from app.core.config import get_settings
 from app.core.responses import DataResponse
 from app.modules.access import service as access
 from app.modules.access.permissions import Permission
-from app.modules.agents import service as agents
 from app.modules.assistant import service as store
 from app.modules.assistant.models import Conversation
 
 router = APIRouter(prefix="/tenants/{tenant_id}/assistant", tags=["assistant"])
 
-Staff = Annotated[access.TenantContext, require_in_any_branch(Permission.TENANT_READ)]
+Anyone = Annotated[access.TenantContext, require_in_any_branch(Permission.TENANT_READ)]
 Message = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=2000)]
 
 
@@ -85,8 +84,7 @@ def _out(db: DbSession, conversation: Conversation) -> DataResponse[Conversation
 
 
 @router.get("", response_model=DataResponse[AboutOut])
-def about(context: Staff, request: Request):
-    agents.require_staff(context)
+def about(context: Anyone, request: Request):
     names = prompt.offered(context)
     key = get_settings().openai_api_key.get_secret_value()
     return DataResponse(
@@ -98,20 +96,18 @@ def about(context: Staff, request: Request):
 
 
 @router.get("/conversations", response_model=DataResponse[list[SummaryOut]])
-def list_conversations(context: Staff, db: DbSession):
-    agents.require_staff(context)
+def list_conversations(context: Anyone, db: DbSession):
     found = store.list_own(db, context)
     return DataResponse(data=[SummaryOut(id=c.id, title=c.title) for c in found])
 
 
 @router.get("/conversations/{conversation_id}", response_model=DataResponse[ConversationOut])
-def get_conversation(conversation_id: uuid.UUID, context: Staff, db: DbSession):
-    agents.require_staff(context)
+def get_conversation(conversation_id: uuid.UUID, context: Anyone, db: DbSession):
     return _out(db, store.get(db, context, conversation_id))
 
 
 @router.post("/messages", response_model=DataResponse[ConversationOut])
-def send_message(body: MessageIn, context: Staff, db: DbSession, request: Request):
+def send_message(body: MessageIn, context: Anyone, db: DbSession, request: Request):
     state = request.app.state
     conversation = chat.send(
         db, context, state.mcp_server, state.chat_model, body.conversation_id, body.message
@@ -125,7 +121,7 @@ def send_message(body: MessageIn, context: Staff, db: DbSession, request: Reques
 def decide(
     conversation_id: uuid.UUID,
     body: DecisionIn,
-    context: Staff,
+    context: Anyone,
     db: DbSession,
     request: Request,
 ):
@@ -141,6 +137,5 @@ def decide(
 
 
 @router.delete("/conversations/{conversation_id}", status_code=204)
-def delete_conversation(conversation_id: uuid.UUID, context: Staff, db: DbSession) -> None:
-    agents.require_staff(context)
+def delete_conversation(conversation_id: uuid.UUID, context: Anyone, db: DbSession) -> None:
     store.remove(db, context, conversation_id)

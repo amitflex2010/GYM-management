@@ -88,6 +88,11 @@ class StaffDetailOut(StaffOut):
     notes: str | None
     specialization_ids: list[uuid.UUID]
     shifts: list[ShiftOut]
+    ai_access: bool
+
+
+class AiAccessIn(BaseModel):
+    enabled: bool
 
 
 class TrainerOut(BaseModel):

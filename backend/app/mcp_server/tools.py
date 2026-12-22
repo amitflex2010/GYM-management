@@ -13,6 +13,9 @@ from mcp.types import ToolAnnotations
 from pydantic import Field
 from sqlalchemy.orm import Session
 
+from app.api.v1 import billing as billing_api
+from app.api.v1 import memberships as memberships_api
+from app.api.v1 import portal as portal
 from app.core.errors import ForbiddenError, NotFoundError
 from app.mcp_server.server import Runner
 from app.modules.access.permissions import Permission
@@ -25,6 +28,7 @@ from app.modules.members import service as members
 from app.modules.members.models import Member
 from app.modules.memberships import rules
 from app.modules.memberships import service as memberships
+from app.modules.staff import service as staff
 from app.modules.tenants import service as tenants
 
 READ = ToolAnnotations(read_only_hint=True, open_world_hint=False)
@@ -295,6 +299,262 @@ def register(server: MCPServer, run: Runner) -> None:
 
         args = {"branch_id": branch_id and str(branch_id)}
         return run(ctx, "get_outstanding_dues", args, work)
+
+    @server.tool(annotations=READ)
+    def get_member_counts(ctx: Context, branch_id: uuid.UUID | None = None) -> dict:
+        """How many members the gym has: in total, by status, and per home branch. Archived
+        members are not counted. Use this for any "how many members" question."""
+
+        def work(db, caller):
+            _require(caller, Permission.MEMBER_READ)
+            context = caller.context
+            if branch_id:
+                if not context.has(Permission.MEMBER_READ, branch_id):
+                    raise NotFoundError("Branch not found.")
+                tenants.get_branch(db, context.tenant.id, branch_id)
+            scope = context.branch_scope(Permission.MEMBER_READ)
+            rows = members.count_by_branch(db, context.tenant, scope, branch_id)
+            names = _branch_names(db, caller)
+            by_status: dict[str, int] = {}
+            by_branch: dict[str, dict[str, int]] = {}
+            for branch, status, count in rows:
+                by_status[status] = by_status.get(status, 0) + count
+                by_branch.setdefault(names[branch], {})[status] = count
+            return {
+                "total": sum(by_status.values()),
+                "by_status": by_status,
+                "by_branch": by_branch,
+            }
+
+        return run(ctx, "get_member_counts", {"branch_id": branch_id and str(branch_id)}, work)
+
+    @server.tool(annotations=READ)
+    def list_my_members(ctx: Context) -> dict:
+        """The members assigned to you as their trainer."""
+
+        def work(db, caller):
+            _require(caller, Permission.ASSIGNED_MEMBERS_READ)
+            names = _branch_names(db, caller)
+            found = staff.my_members(db, caller.context)
+            return {
+                "count": len(found),
+                "members": [_named(m) | {"home_branch": names[m.home_branch_id]} for m in found],
+            }
+
+        return run(ctx, "list_my_members", {}, work)
+
+    # --- a member's own information: the member is the signed-in person, never an argument ---
+
+    def _self(db: Session, caller: agents.Caller) -> Member:
+        _require(caller, Permission.PORTAL_SELF)
+        return portal._me(db, caller.context)
+
+    @server.tool(annotations=READ)
+    def get_my_summary(ctx: Context) -> dict:
+        """Your own membership, whether you may train today, what you owe and recent visits."""
+
+        def work(db, caller):
+            member = _self(db, caller)
+            context = caller.context
+            view = memberships_api.membership_view(db, context, member)
+            book = billing_api.account_of(db, context, member).data
+            today = members.today(context.tenant)
+            rows, total = attendance.history(
+                db, context.tenant.id, None, member_id=member.id, page=1, page_size=1
+            )
+            return _named(member) | {
+                "may_train_now": view.entitled,
+                "reason": view.reason,
+                "memberships": [
+                    {
+                        "plan": s.plan_name,
+                        "status": s.status,
+                        "starts": str(s.start_date),
+                        "ends": str(s.end_date),
+                        "days_left": s.days_remaining,
+                    }
+                    for s in view.subscriptions
+                ],
+                "currency": book.currency,
+                "amount_owed": str(book.outstanding),
+                "credit": str(book.credit),
+                "total_visits": total,
+                "last_visit": str(rows[0].visit_date) if rows else None,
+                "today": str(today),
+            }
+
+        return run(ctx, "get_my_summary", {}, work)
+
+    @server.tool(annotations=READ)
+    def get_my_visits(ctx: Context, limit: Limit = 10) -> dict:
+        """Your own most recent check-ins, newest first."""
+
+        def work(db, caller):
+            member = _self(db, caller)
+            rows, total = attendance.history(
+                db, caller.context.tenant.id, None, member_id=member.id, page=1, page_size=limit
+            )
+            names = _branch_names(db, caller)
+            return {
+                "total_visits": total,
+                "visits": [
+                    {"date": str(v.visit_date), "branch": names[v.branch_id]}
+                    for v in rows
+                    if v.cancelled_at is None
+                ],
+            }
+
+        return run(ctx, "get_my_visits", {}, work)
+
+    @server.tool(annotations=READ)
+    def get_my_bookings(ctx: Context) -> dict:
+        """Your upcoming class bookings and waitlist places."""
+
+        def work(db, caller):
+            member = _self(db, caller)
+            today = members.today(caller.context.tenant)
+            rows = portal._upcoming(db, member, today, 20)
+            shown = portal._bookings_out(db, caller.context, [(b, s) for b, s in rows])
+            return {
+                "bookings": [
+                    {
+                        "booking_id": str(b.id),
+                        "class": b.name,
+                        "branch": b.branch_name,
+                        "date": str(b.date),
+                        "starts": b.starts,
+                        "status": b.status,
+                    }
+                    for b in shown
+                ]
+            }
+
+        return run(ctx, "get_my_bookings", {}, work)
+
+    @server.tool(annotations=READ)
+    def list_bookable_classes(
+        ctx: Context,
+        first_date: dt.date | None = None,
+        days: Annotated[int, Field(ge=1, le=14)] = 7,
+    ) -> dict:
+        """Classes at your home branch, with whether you can book each and why not."""
+
+        def work(db, caller):
+            member = _self(db, caller)
+            tenant = caller.context.tenant
+            branch = tenants.get_branch(db, tenant.id, member.home_branch_id)
+            first = first_date or classes.today_at(tenant, branch)
+            found = [
+                s
+                for s in classes.list_sessions(
+                    db,
+                    tenant.id,
+                    first=first,
+                    last=first + dt.timedelta(days=days - 1),
+                    branch_id=branch.id,
+                )
+                if s.status == "scheduled"
+            ]
+            shown = portal._classes_out(db, caller.context, member, found)
+            return {
+                "classes": [
+                    {
+                        "session_id": str(c.id),
+                        "class": c.name,
+                        "date": str(c.date),
+                        "starts": c.starts,
+                        "ends": c.ends,
+                        "trainer": c.trainer_name,
+                        "places_left": max(c.capacity - c.booked, 0),
+                        "full": c.full,
+                        "already_booked": c.mine is not None,
+                        "cannot_book_because": c.problem,
+                    }
+                    for c in shown
+                ]
+            }
+
+        return run(
+            ctx, "list_bookable_classes", {"first_date": first_date and str(first_date)}, work
+        )
+
+    @server.tool(annotations=ADD)
+    def book_my_class(
+        ctx: Context, session_id: uuid.UUID, confirmation_code: str | None = None
+    ) -> dict:
+        """Book yourself into a class, or onto its waitlist when full. First call without a
+        confirmation_code to get a summary; call again with the code once you agree."""
+        args = {"session_id": str(session_id)}
+
+        def work(db, caller):
+            member = _self(db, caller)
+            context = caller.context
+            found = classes.get_session_(db, context.tenant.id, session_id)
+            what = _class(db, caller, found)
+            if confirmation_code:
+                agents.confirm(db, caller, confirmation_code, "book_my_class", args)
+            booking = classes.book(
+                db,
+                context.tenant.id,
+                session_id,
+                member.id,
+                members.Actor(context.user.id, member.full_name),
+                preview=not confirmation_code,
+            )
+            if confirmation_code:
+                return {"status": "done", "booking_id": str(booking.id), "result": booking.status}
+            place = "onto the waitlist of" if booking.status == BookingStatus.WAITLISTED else "into"
+            return {
+                "status": "confirmation_required",
+                "summary": (
+                    f"Book you {place} {what['class']} at {what['branch']} on {what['date']} "
+                    f"at {what['starts']}."
+                ),
+                "confirmation_code": agents.propose(db, caller, "book_my_class", args),
+            }
+
+        return run(ctx, "book_my_class", args, work)
+
+    @server.tool(annotations=REMOVE)
+    def cancel_my_booking(
+        ctx: Context, booking_id: uuid.UUID, confirmation_code: str | None = None
+    ) -> dict:
+        """Cancel one of your own bookings or waitlist places. First call without a
+        confirmation_code to get a summary; call again with the code once you agree."""
+        args = {"booking_id": str(booking_id)}
+
+        def work(db, caller):
+            member = _self(db, caller)
+            context = caller.context
+            booking = classes.get_booking(db, context.tenant.id, booking_id)
+            if booking.member_id != member.id:
+                raise NotFoundError("Booking not found.")  # someone else's looks like none
+            what = _class(
+                db, caller, classes.get_session_(db, context.tenant.id, booking.session_id)
+            )
+            if confirmation_code:
+                agents.confirm(db, caller, confirmation_code, "cancel_my_booking", args)
+            cancelled = classes.cancel_booking(
+                db,
+                context.tenant.id,
+                booking_id,
+                members.Actor(context.user.id, member.full_name),
+                "Cancelled by the member through the assistant.",
+                preview=not confirmation_code,
+            )
+            if confirmation_code:
+                return {"status": "done", "late": cancelled.late_cancel}
+            return {
+                "status": "confirmation_required",
+                "summary": (
+                    f"Cancel your booking for {what['class']} on {what['date']} at "
+                    f"{what['starts']}."
+                    + (" This counts as a late cancellation." if cancelled.late_cancel else "")
+                ),
+                "confirmation_code": agents.propose(db, caller, "cancel_my_booking", args),
+            }
+
+        return run(ctx, "cancel_my_booking", args, work)
 
     @server.tool(annotations=ADD)
     def book_class(

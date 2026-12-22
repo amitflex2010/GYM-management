@@ -109,6 +109,7 @@ test("a member lands on their own home, with no staff screens and no staff reque
     "Visits",
     "Workouts",
     "Messages",
+    "Assistant",
   ]);
   for (const part of ["/members", "/billing/dues", "/attendance", "/profile", "/users"]) {
     expect(asked(fetch, part)).toBe(false);

@@ -15,7 +15,8 @@ from app.modules.identity.service import now
 
 router = APIRouter(prefix="/tenants/{tenant_id}", tags=["ai access"])
 
-# The service limits this to staff, and to their own tokens unless they manage users.
+# The service limits this to staff with AI access on, and to their own tokens
+# unless they manage users.
 Staff = Annotated[access.TenantContext, require_in_any_branch(Permission.TENANT_READ)]
 
 
@@ -39,7 +40,7 @@ def _fields(token, owner_name: str) -> dict:
 
 @router.get("/agent-tokens", response_model=DataResponse[list[TokenOut]])
 def list_tokens(context: Staff, db: DbSession):
-    agents.require_staff(context)
+    agents.require_ai_access(context)
     found = agents.list_tokens(db, context)
     return DataResponse(data=[TokenOut(**_fields(t, o.full_name)) for t, o in found])
 
@@ -53,14 +54,14 @@ def create_token(body: TokenIn, context: Staff, db: DbSession):
 
 @router.post("/agent-tokens/{token_id}/revoke", response_model=DataResponse[list[TokenOut]])
 def revoke_token(token_id: uuid.UUID, context: Staff, db: DbSession):
-    agents.require_staff(context)
+    agents.require_ai_access(context)
     agents.revoke_token(db, context, token_id)
     return list_tokens(context, db)
 
 
 @router.get("/agent-tool-calls", response_model=PageResponse[ToolCallOut])
 def list_calls(context: Staff, db: DbSession, page: PageNumber = 1, page_size: PageSize = 20):
-    agents.require_staff(context)
+    agents.require_ai_access(context)
     rows, total = agents.calls(db, context, page, page_size)
     data = [
         ToolCallOut(

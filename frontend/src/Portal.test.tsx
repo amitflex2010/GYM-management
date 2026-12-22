@@ -153,3 +153,17 @@ test("an ended session returns to sign-in and says why", async () => {
   expect(await screen.findByRole("heading", { name: "Sign in" })).toBeTruthy();
   expect(screen.getByText("Your session ended. Sign in again to continue.")).toBeTruthy();
 });
+
+test("AI access is in the menu only for those an owner has turned it on for", async () => {
+  const off = account("receptionist", ["member:read"]);
+  fakeApi(off);
+  render(<App />);
+  await screen.findByRole("heading", { name: "Dashboard" });
+  expect(screen.queryByRole("link", { name: "AI access" })).toBeNull();
+  expect(screen.getByRole("link", { name: "Assistant" })).toBeTruthy();
+  cleanup();
+
+  fakeApi({ ...off, gyms: [{ ...off.gyms[0], ai_access: true }] });
+  render(<App />);
+  expect(await screen.findByRole("link", { name: "AI access" })).toBeTruthy();
+});

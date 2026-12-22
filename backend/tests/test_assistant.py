@@ -54,9 +54,9 @@ def desk(api_app, connection, sign_in, db, gym, model):
 
 
 class Chat:
-    def __init__(self, desk, role="receptionist"):
+    def __init__(self, desk, role="receptionist", client=None):
         self.url = f"{desk.gym.url}/assistant"
-        self.client = desk.sign_in(desk.gym.email(role))
+        self.client = client or desk.sign_in(desk.gym.email(role))
         self.id = None
 
     def say(self, message="Hello"):
@@ -165,7 +165,7 @@ def test_each_role_is_offered_only_its_tools_and_cannot_reach_beyond(desk, model
     chat.data("Who owes money?")
 
     names = {t["name"] for t in model.tools}
-    assert names == {"get_my_access", "list_classes", "get_class_roster"}
+    assert names == {"get_my_access", "list_classes", "get_class_roster", "list_my_members"}
     assert model.told() == "That tool is not available to this person."
     assert desk.db.scalars(select(ToolCall)).all() == []
 
@@ -232,3 +232,125 @@ def test_messages_are_rate_limited(desk, model, monkeypatch):
     chat.data()
 
     assert chat.say().json()["error"]["code"] == "rate_limited"
+
+
+def counted(desk, model, role) -> dict:
+    model.replies = [use("get_member_counts"), AIMessage("Counted.")]
+    Chat(desk, role).data("How many members do we have?")
+    return json.loads(model.told())
+
+
+def test_member_counts_follow_the_branches_the_person_may_see(desk, model):
+    everyone = counted(desk, model, "owner")
+    assert everyone["total"] == 2
+    assert everyone["by_status"] == {"active": 2}
+    assert everyone["by_branch"] == {"North": {"active": 1}, "South": {"active": 1}}
+
+    front_desk = counted(desk, model, "receptionist")  # works at North only
+    assert front_desk["total"] == 1 and list(front_desk["by_branch"]) == ["North"]
+
+    model.replies = [use("get_member_counts"), AIMessage("No.")]
+    Chat(desk, "trainer").data("How many members?")
+    assert model.told() == "That tool is not available to this person."
+
+
+def test_a_trainer_sees_only_their_own_members(desk, model):
+    model.replies = [use("list_my_members"), AIMessage("None.")]
+    Chat(desk, "trainer").data("Who do I train?")
+    assert json.loads(model.told()) == {"count": 0, "members": []}
+
+
+@pytest.fixture
+def member(desk, outbox, anonymous):
+    """Asha, signed in to the portal."""
+    email = "asha.portal@example.com"
+    url = f"{desk.gym.url}/members/{desk.asha}"
+    assert desk.owner.patch(url, json={"email": email}).status_code == 200
+    assert desk.owner.post(f"{url}/portal/invite").status_code == 200
+    body = {"token": outbox.token_for(email), "password": "a member's long password"}
+    assert anonymous.post("/api/v1/auth/invitations/accept", json=body).status_code == 204
+    return desk.sign_in(email, "a member's long password")
+
+
+def test_a_member_is_offered_only_their_own_tools_and_nothing_else(desk, model, member):
+    chat = Chat(desk, client=member)
+    model.replies = [use("find_members", query="Bo"), AIMessage("Not available.")]
+
+    chat.data("Find Bo Lin")
+
+    assert {t["name"] for t in model.tools} == {
+        "get_my_access",
+        "get_my_summary",
+        "get_my_visits",
+        "get_my_bookings",
+        "list_bookable_classes",
+        "book_my_class",
+        "cancel_my_booking",
+    }
+    assert model.told() == "That tool is not available to this person."
+    assert "only see and do things for this one person" in model.seen[0][0].content
+    assert desk.db.scalars(select(ToolCall)).all() == []
+
+
+def test_a_member_is_refused_staff_tools_even_when_the_model_insists(desk, model, member):
+    """The offer is only a convenience: each call is checked against the person's permissions."""
+    chat = Chat(desk, client=member)
+    for tool, args in (
+        ("get_member_counts", {}),
+        ("find_members", {"query": "Bo"}),
+        ("get_outstanding_dues", {}),
+        ("get_membership_status", {"member_id": desk.bo}),
+    ):
+        refused = desk.db.scalars(select(ToolCall)).all()
+        model.replies = [use(tool, **args), AIMessage("No.")]
+        chat.data("Try it")
+        assert model.told() == "That tool is not available to this person."
+        assert desk.db.scalars(select(ToolCall)).all() == refused
+
+
+def test_a_member_sees_their_own_summary_only(desk, model, member):
+    model.replies = [use("get_my_summary"), AIMessage("Valid.")]
+
+    Chat(desk, client=member).data("Is my membership valid?")
+
+    told = json.loads(model.told())
+    assert (told["name"], told["may_train_now"], told["amount_owed"]) == (
+        "Asha Rao",
+        True,
+        "100.00",
+    )
+    assert "Bo Lin" not in model.told() and "9000000002" not in model.told()
+
+
+def test_a_member_books_and_cancels_only_for_themselves_after_confirming(desk, model, member):
+    chat = Chat(desk, client=member)
+    model.replies = [use("book_my_class", session_id=desk.session), AIMessage("Confirm.")]
+
+    pending = chat.data("Book me into Yoga")["pending"]
+
+    assert "Book you into Yoga" in pending["summary"]
+    assert roster(desk) == []
+    assert chat.decide(pending["action_id"]).json()["data"]["messages"][-1]["text"] == (
+        "Done. They are booked."
+    )
+    assert roster(desk) == ["booked"]
+
+    # Someone else's booking cannot be named: it looks like no booking at all.
+    url = f"{desk.gym.url}/class-sessions/{desk.session}"
+    assert desk.owner.post(f"{url}/bookings", json={"member_id": desk.bo}).is_success
+    rows = desk.owner.get(url).json()["data"]["bookings"]
+    other = next(b for b in rows if b["member_id"] == desk.bo)
+    model.replies = [use("cancel_my_booking", booking_id=other["id"]), AIMessage("Not found.")]
+    chat.data("Cancel it")
+    assert "Booking not found" in model.told()
+
+
+def test_a_member_cannot_name_another_member_in_a_booking(desk, model, member):
+    model.replies = [
+        use("book_my_class", session_id=desk.session, member_id=desk.bo),
+        AIMessage("."),
+    ]
+
+    pending = Chat(desk, client=member).data("Book Bo")["pending"]
+
+    assert "Book you into Yoga" in pending["summary"]  # the extra argument was dropped

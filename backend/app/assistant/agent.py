@@ -150,7 +150,7 @@ async def carry_out(server: MCPServer, pending: dict) -> str:
         reason = text.split(": ", 2)[-1]
         return f"That was not done. {reason}"
     outcome = json.loads(text)
-    if pending["tool"] == "cancel_booking":
+    if pending["tool"] in ("cancel_booking", "cancel_my_booking"):
         late = " It was recorded as late." if outcome.get("late") else ""
         return f"Done. The booking is cancelled.{late}"
     if outcome.get("result") == "waitlisted":

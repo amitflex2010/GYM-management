@@ -1,6 +1,6 @@
 # The AI assistant
 
-Staff ask questions and make class bookings in plain words, under **Assistant** in the web app.
+Everyone signed in to the gym may use **Assistant** (web app and member portal). What it can look up or do depends on their role: owners and admins see gym-wide figures, front desk and trainers see what their role may, and members see and book only for themselves. Every tool call is checked against the person's permissions at that moment.
 
 ## Turning it on
 

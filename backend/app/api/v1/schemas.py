@@ -146,6 +146,7 @@ class GymRoleOut(RoleOut):
 class MyGymOut(BaseModel):
     tenant: TenantOut
     roles: list[GymRoleOut]
+    ai_access: bool = False
 
 
 class MeOut(BaseModel):

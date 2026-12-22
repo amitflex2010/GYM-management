@@ -37,6 +37,7 @@ interface Person {
   manageable: boolean;
 }
 interface Detail extends Person {
+  ai_access: boolean;
   phone: string | null;
   engagement: string | null;
   started_on: string | null;
@@ -283,6 +284,9 @@ function StaffDetail(props: {
             branches={props.branches}
             onSaved={detail.reload}
           />
+          {props.viewer.isOwner && (
+            <AiAccessSwitch path={path} person={person} onSaved={detail.reload} />
+          )}
           {props.viewer.gymWide && (
             <Account
               base={props.base}
@@ -295,6 +299,38 @@ function StaffDetail(props: {
         </>
       )}
     </div>
+  );
+}
+
+/** Owners decide who may connect outside AI apps. It is off for everyone else by default. */
+function AiAccessSwitch(props: { path: string; person: Detail; onSaved: () => Promise<void> }) {
+  const { run, note } = useAction();
+  const owner = props.person.roles.some((r) => r.role === "gym_owner");
+  return (
+    <Section title="AI access">
+      <p>
+        Lets this person connect outside AI apps, such as Claude, to the gym's data with a token.
+        Off unless you turn it on. Turning it off ends their tokens straight away.
+      </p>
+      {owner ? (
+        <p>Always on for owners.</p>
+      ) : (
+        <label>
+          <input
+            type="checkbox"
+            checked={props.person.ai_access}
+            onChange={(e) =>
+              void run(async () => {
+                await send("PUT", `${props.path}/ai-access`, { enabled: e.target.checked });
+                await props.onSaved();
+              }, e.target.checked ? "AI access turned on." : "AI access turned off.")
+            }
+          />{" "}
+          Allow AI access
+        </label>
+      )}
+      {note}
+    </Section>
   );
 }
 

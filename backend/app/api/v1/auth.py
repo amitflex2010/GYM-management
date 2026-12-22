@@ -17,6 +17,7 @@ from app.api.v1.schemas import (
 from app.core.config import get_settings
 from app.core.responses import DataResponse
 from app.modules.access import service as access
+from app.modules.agents import service as agents
 from app.modules.identity import service as identity
 from app.modules.identity.models import User
 
@@ -32,6 +33,7 @@ def _me(db: DbSession, user: User) -> MeOut:
             MyGymOut(
                 tenant=TenantOut.model_validate(tenant),
                 roles=[GymRoleOut.of(a.role, a.branch_id) for a in membership.assignments],
+                ai_access=agents.has_ai_access(membership),
             )
             for tenant, membership in access.list_memberships(db, user.id)
         ],

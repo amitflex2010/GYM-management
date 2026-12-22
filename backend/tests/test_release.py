@@ -258,5 +258,9 @@ def test_a_plain_member_account_can_reach_almost_nothing(api_app, sign_in, gym):
         "/opening-hours",
         "/policies",
         "/regional",
+        "/assistant",  # the assistant, limited to their own information: see test_assistant.py
+        "/assistant/conversations",
     ]
-    assert sorted(opened) == sorted(("GET", path, 200) for path in reads)
+    expected = [("GET", path, 200) for path in reads]
+    expected.append(("POST", "/assistant/messages", 503))  # no model is configured in tests
+    assert sorted(opened) == sorted(expected)

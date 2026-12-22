@@ -5,6 +5,9 @@ The API serves the [Model Context Protocol](https://modelcontextprotocol.io) at 
 
 ## Connecting
 
+0. **AI access is off by default.** Owners always have it. For anyone else, an owner turns it on
+   under **Staff**, open the person, **AI access**. Without it the menu item is hidden and the
+   server refuses tokens. Turning it off ends that person's tokens at once.
 1. Sign in to the web app, open **AI access**, and create a token. It is shown once.
 2. Give the client the address and the header `Authorization: Bearer <token>`. For Claude Code:
 
@@ -47,8 +50,21 @@ tools return is sent to the AI provider behind the client.
 | `list_classes` | no | see the timetable, or own classes | sessions with places taken |
 | `get_class_roster` | no | see the class, or own class | bookings and waitlist |
 | `get_outstanding_dues` | no | see billing | who owes what |
+| `get_member_counts` | no | see members | total, by status, by home branch (within your branches) |
+| `list_my_members` | no | trainer: assigned members | your own members only |
+| `get_my_summary` | no | member portal | your own membership, dues, last visit |
+| `get_my_visits` | no | member portal | your own check-ins |
+| `get_my_bookings` | no | member portal | your own upcoming bookings |
+| `list_bookable_classes` | no | member portal | home-branch classes, and why one cannot be booked |
+| `book_my_class` | **yes** | member portal | preview, then your own booking or waitlist place |
+| `cancel_my_booking` | **yes** | member portal | preview, then your own booking cancelled |
 | `book_class` | **yes** | book classes | preview, then booking or waitlist place |
 | `cancel_booking` | **yes** | book classes | preview (says if late), then cancelled |
 
 Not offered on purpose: payments, refunds, membership changes, member registration or editing,
 check-in, staff and settings, and anything about workouts or measurements.
+
+The last six rows are the member tools. They take no member argument: the member is always the
+signed-in person, so a member cannot name or reach anyone else. They exist for the in-app
+assistant, which any signed-in person may use; access tokens (the `/mcp` endpoint) are still
+issued to staff only.

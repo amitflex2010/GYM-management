@@ -23,6 +23,7 @@ export interface Access {
   has: (permission: string) => boolean;
   isStaff: boolean;
   isTrainer: boolean;
+  aiAccess: boolean;
 }
 
 function accessTo(gym: Gym): Access {
@@ -31,6 +32,7 @@ function accessTo(gym: Gym): Access {
     has: (permission) => granted.has(permission),
     isStaff: gym.roles.some((r) => r.role !== "member"),
     isTrainer: gym.roles.some((r) => r.role === "trainer"),
+    aiAccess: gym.ai_access === true,
   };
 }
 
@@ -60,7 +62,7 @@ const ENTRIES: Entry[] = [
   { group: "Gym", page: "reminders", label: "Reminders", show: may("config:manage") },
   { group: "Gym", page: "settings", label: "Settings", title: "Gym settings", show: may("branch:configure") },
   { group: "Tools", page: "assistant", label: "Assistant", show: staff },
-  { group: "Tools", page: "ai-access", label: "AI access", show: staff },
+  { group: "Tools", page: "ai-access", label: "AI access", show: (a) => a.aiAccess },
 ];
 
 /** One line under each title, saying what the screen is for. */

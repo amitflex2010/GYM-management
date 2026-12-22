@@ -299,6 +299,20 @@ SORT_COLUMNS = {
 }
 
 
+def count_by_branch(
+    session: Session, tenant: Tenant, scope: Scope, branch_id: uuid.UUID | None = None
+) -> list[tuple[uuid.UUID, str, int]]:
+    """(home branch, status, members), archived members left out, within the caller's scope."""
+    statement = select(Member.home_branch_id, Member.status, func.count()).where(
+        Member.tenant_id == tenant.id, Member.status != MemberStatus.ARCHIVED
+    )
+    statement = _in_scope(statement, scope)
+    if branch_id:
+        statement = statement.where(Member.home_branch_id == branch_id)
+    rows = session.execute(statement.group_by(Member.home_branch_id, Member.status))
+    return [(branch, str(status), int(count)) for branch, status, count in rows]
+
+
 def search(
     session: Session,
     tenant: Tenant,

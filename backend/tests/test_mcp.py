@@ -80,7 +80,14 @@ class Desk:
         assert self.owner.post(f"{url}/members/{member_id}/subscriptions", json=sale).is_success
         return member_id
 
+    def allow_ai(self, role: str, enabled=True):
+        """An owner turns AI access on (it is off for everyone but owners until then)."""
+        url = f"{self.gym.url}/staff/{self.gym.members[role].id}/ai-access"
+        return self.owner.put(url, json={"enabled": enabled})
+
     def token(self, role="receptionist", client=None, **values) -> dict:
+        if role != "owner":
+            assert self.allow_ai(role).status_code == 200
         client = client or self.sign_in(self.gym.email(role))
         response = client.post(f"{self.gym.url}/agent-tokens", json={"name": role} | values)
         assert response.status_code == 201, response.text
@@ -116,8 +123,8 @@ def test_the_catalogue_marks_what_changes_data(desk):
     tools = desk.agent().rpc("tools/list").json()["result"]["tools"]
 
     changing = {t["name"] for t in tools if not t["annotations"]["readOnlyHint"]}
-    assert changing == {"book_class", "cancel_booking"}
-    assert len(tools) == 10
+    assert changing == {"book_class", "cancel_booking", "book_my_class", "cancel_my_booking"}
+    assert len(tools) == 18
     assert not any("tenant_id" in t["inputSchema"]["properties"] for t in tools)
 
 
@@ -276,6 +283,7 @@ def test_an_unexpected_failure_reveals_nothing(desk, monkeypatch):
 
 def test_staff_manage_only_their_own_tokens(desk, gym):
     mine = desk.token("trainer")
+    desk.allow_ai("receptionist")
     desk_client = desk.sign_in(gym.email("receptionist"))
     url = f"{gym.url}/agent-tokens"
 
@@ -287,3 +295,53 @@ def test_staff_manage_only_their_own_tokens(desk, gym):
         desk.token(client=desk_client, days=1)
     assert desk_client.post(url, json={"name": "sixth"}).status_code == 409
     assert desk_client.post(url, json={"name": "long", "days": 91}).status_code == 422
+
+
+def test_ai_access_is_off_until_an_owner_turns_it_on(desk):
+    tokens = f"{desk.gym.url}/agent-tokens"
+    desk_client = desk.sign_in(desk.gym.email("receptionist"))
+    for call in (desk_client.get(tokens), desk_client.post(tokens, json={"name": "x"})):
+        assert call.status_code == 403 and call.json()["error"]["code"] == "ai_access_off"
+    assert desk.owner.post(tokens, json={"name": "mine"}).status_code == 201  # owners always
+
+    assert desk.allow_ai("receptionist").json()["data"]["ai_access"] is True
+    assert desk_client.post(tokens, json={"name": "x"}).status_code == 201
+
+
+def test_turning_it_off_ends_the_persons_tokens_at_once(desk):
+    agent = desk.agent("receptionist")
+    assert agent.ok("get_my_access")["gym"]
+
+    assert desk.allow_ai("receptionist", False).json()["data"]["ai_access"] is False
+
+    assert agent.rpc("tools/list").status_code == 401
+    listed = desk.owner.get(f"{desk.gym.url}/agent-tokens").json()["data"]
+    assert [t["state"] for t in listed] == ["revoked"]
+    assert (
+        desk.sign_in(desk.gym.email("receptionist")).get(f"{desk.gym.url}/agent-tokens").status_code
+        == 403
+    )
+
+
+def test_only_an_owner_decides_and_only_for_staff(desk):
+    admin = desk.sign_in(desk.gym.email("admin"))
+    url = f"{desk.gym.url}/staff/{desk.gym.members['receptionist'].id}/ai-access"
+    assert admin.put(url, json={"enabled": True}).status_code == 403
+    receptionist = desk.sign_in(desk.gym.email("receptionist"))
+    assert receptionist.put(url, json={"enabled": True}).status_code == 403
+    assert desk.allow_ai("member").status_code == 404  # a member is not staff
+
+
+def test_me_says_whether_ai_access_is_available(desk):
+    def flag(role):
+        me = desk.sign_in(desk.gym.email(role)).get("/api/v1/auth/me").json()["data"]
+        return me["gyms"][0]["ai_access"]
+
+    assert (flag("owner"), flag("admin"), flag("receptionist"), flag("member")) == (
+        True,
+        False,
+        False,
+        False,
+    )
+    desk.allow_ai("receptionist")
+    assert flag("receptionist") is True

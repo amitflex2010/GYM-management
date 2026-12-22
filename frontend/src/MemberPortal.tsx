@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import type { Me } from "./api";
 import { send } from "./api";
+import { Assistant } from "./Assistant";
 import { day } from "./branch";
 import { Brand, Icon, initials, type IconName } from "./icons";
 import { href, useRoute } from "./route";
@@ -136,6 +137,7 @@ const PAGES: { page: string; label: string; icon: IconName; about: string }[] = 
   { page: "visits", label: "Visits", icon: "checkin", about: "Every time you came in." },
   { page: "workouts", label: "Workouts", icon: "workouts", about: "Your plan and how you are getting on." },
   { page: "messages", label: "Messages", icon: "reminders", about: "What the gym has emailed you." },
+  { page: "assistant", label: "Assistant", icon: "assistant", about: "Ask about your own membership, visits and classes." },
 ];
 
 const when = (date: string, long = false) =>
@@ -218,6 +220,7 @@ export function MemberPortal(props: { me: Me; gym: Gym; onSignOut: () => void })
           {current.page === "visits" && <VisitsPage key="visits" base={base} />}
           {current.page === "workouts" && <WorkoutsPage key="workouts" base={base} />}
           {current.page === "messages" && <MessagesPage key="messages" base={base} />}
+          {current.page === "assistant" && <Assistant key="assistant" gymId={gym.tenant.id} />}
           </PageTitle.Provider>
         </div>
       </main>

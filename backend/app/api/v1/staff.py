@@ -9,6 +9,7 @@ from app.api.deps import DbSession, PageNumber, PageSize, require_in_any_branch
 from app.api.v1.config_schemas import format_time
 from app.api.v1.schemas import RoleOut
 from app.api.v1.staff_schemas import (
+    AiAccessIn,
     AssignIn,
     AssignmentOut,
     MemberTrainerOut,
@@ -28,6 +29,7 @@ from app.core.responses import DataResponse, PageMeta, PageResponse
 from app.modules.access import service as access
 from app.modules.access.models import TenantMembership
 from app.modules.access.permissions import Permission, Role
+from app.modules.agents import service as agents
 from app.modules.attendance import service as attendance
 from app.modules.configuration import service as configuration
 from app.modules.configuration.models import LookupCategory
@@ -118,6 +120,7 @@ def _detail(
             **_summaries(db, context, [person])[0],
             **values,
             specialization_ids=profile.specialization_ids if profile else [],
+            ai_access=agents.has_ai_access(person),
             shifts=_shifts_out(db, context.tenant.id, shifts, {person.id: person}),
         )
     )
@@ -156,6 +159,13 @@ def get_staff(user_id: uuid.UUID, context: Manage, db: DbSession):
 @router.put("/staff/{user_id}", response_model=DataResponse[StaffDetailOut])
 def save_staff(user_id: uuid.UUID, body: StaffProfileIn, context: Manage, db: DbSession):
     person = staff.save_profile(db, context, user_id, body.model_dump())
+    return _detail(db, context, person)
+
+
+@router.put("/staff/{user_id}/ai-access", response_model=DataResponse[StaffDetailOut])
+def set_ai_access(user_id: uuid.UUID, body: AiAccessIn, context: Manage, db: DbSession):
+    """Owners only: whether this person may use AI access at all."""
+    person = agents.set_ai_access(db, context, user_id, body.enabled)
     return _detail(db, context, person)
 
 

@@ -59,7 +59,6 @@ def _caller(user_id: uuid.UUID, tenant_id: uuid.UUID) -> Callable[[Session], Any
         if user is None or user.status != UserStatus.ACTIVE:
             return None
         context = access.resolve_context(db, user, tenant_id)
-        agents.require_staff(context)
         return agents.Caller(None, True, context)
 
     return resolve
@@ -94,7 +93,6 @@ def send(
     text: str,
 ):
     """Answers a message. A change waiting for confirmation is dropped by moving on."""
-    agents.require_staff(context)
     history: list[AnyMessage] = []
     after = 0
     if conversation_id:
@@ -159,7 +157,6 @@ def decide(
     approve: bool,
 ):
     """The person's answer to a proposed change. The model has no part in this."""
-    agents.require_staff(context)
     pending = store.take_pending(db, context, conversation_id, action_id)
     if approve:
         said = _run(context, partial(agent.carry_out, server, pending))

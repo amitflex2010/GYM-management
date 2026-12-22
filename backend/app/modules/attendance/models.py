@@ -11,9 +11,10 @@ from app.db.base import Base, TimestampMixin, UUIDPrimaryKeyMixin
 
 
 class Source(StrEnum):
-    """How the member was identified. Only staff check-in exists so far (ADR 7)."""
+    """How the member was identified (ADR 7). NFC is the member's own phone at a gate tag."""
 
     STAFF = "staff"
+    NFC = "nfc"
     QR = "qr"
     RFID = "rfid"
     TURNSTILE = "turnstile"

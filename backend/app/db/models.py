@@ -24,6 +24,7 @@ from app.modules.configuration.models import (
 from app.modules.identity.models import AccountToken, User, UserSession
 from app.modules.members.models import Member, MemberDocument, MemberEvent, MemberPhoto
 from app.modules.memberships.models import Freeze, MembershipPlan, Subscription
+from app.modules.mobile.models import AppToken, GateTag
 from app.modules.notifications.models import (
     AutomationRun,
     Notification,
@@ -44,9 +45,11 @@ from app.modules.workouts.models import (
 __all__ = [
     "AccountToken",
     "Allocation",
+    "AppToken",
     "BillingSettings",
     "Branch",
     "CreditNote",
+    "GateTag",
     "Invoice",
     "InvoiceLine",
     "Payment",

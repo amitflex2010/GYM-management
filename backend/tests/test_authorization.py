@@ -14,6 +14,7 @@ ROLES = ["owner", "admin", "north_admin", "receptionist", "trainer", "member"]
 PUBLIC = {
     "/api/v1/meta",
     "/api/v1/auth/login",
+    "/api/v1/auth/app-sign-in",  # the phone app's login; its other routes need its token
     "/api/v1/auth/password-reset/request",
     "/api/v1/auth/password-reset/confirm",
     "/api/v1/auth/invitations/accept",

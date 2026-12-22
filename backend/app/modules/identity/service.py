@@ -48,8 +48,9 @@ def log_event(
 # --- sign-in and sessions ----------------------------------------------------------------
 
 
-def login(session: Session, email: str, password: str) -> tuple[User, str]:
-    """Returns the user and a new session token. All failures look the same to the caller."""
+def check_credentials(session: Session, email: str, password: str) -> User:
+    """The user, once the password is right. One place for the lockout, whoever is signing in.
+    All failures look the same to the caller. Does not commit on success."""
     settings = get_settings()
     # The row lock makes parallel guesses take turns, so the failure count cannot be bypassed.
     user = find_user_by_email(session, email, lock=True)
@@ -70,6 +71,13 @@ def login(session: Session, email: str, password: str) -> tuple[User, str]:
 
     user.failed_login_count = 0
     user.locked_until = None
+    return user
+
+
+def login(session: Session, email: str, password: str) -> tuple[User, str]:
+    """Returns the user and a new session token. All failures look the same to the caller."""
+    settings = get_settings()
+    user = check_credentials(session, email, password)
     token = new_token()
     session.add(
         UserSession(

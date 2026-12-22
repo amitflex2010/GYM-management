@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { send } from "./api";
 import { TaxSettings } from "./Billing";
+import { GateTags } from "./GateTags";
 import { Plans } from "./Plans";
 import { Section, submit, Tabs, useAction, useResource, type Can, type Tab } from "./ui";
 
@@ -118,6 +119,9 @@ export function GymSettings(props: {
       : []),
     ...(can.has("billing:admin") && gymWide
       ? [{ id: "tax", label: "Tax", content: () => <TaxSettings base={base} /> }]
+      : []),
+    ...(can.has("branch:configure") && branches.data?.length
+      ? [{ id: "tags", label: "Gate tags", content: () => <GateTags base={base} branches={branches.data ?? []} /> }]
       : []),
     ...(gymWide ? [{ id: "lists", label: "Lists", content: () => <Lookups base={base} /> }] : []),
   ];

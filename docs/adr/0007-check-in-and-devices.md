@@ -19,6 +19,9 @@ own eligibility rules.
   member id, calls `check_in` with `source` set to `qr`, `rfid` or `turnstile` and no user, and
   never passes an override. It opens the gate only when `check_in` returns a visit; a repeat
   within the window returns the existing visit.
+* A member's own phone is one such adapter (`docs/mobile-app.md`): the signed-in member
+  taps a gate tag, the tag names the branch, and `check_in` is called with source `nfc` and the
+  member as the actor. A refusal is shown to the member and is never overridden.
 * Check-out is optional. A missing check-out is left empty; no time is invented.
 * Visits are never deleted. A mistake is cancelled with a reason and leaves the counts.
 

@@ -1,0 +1,69 @@
+{
+  "expo": {
+    "name": "GymFlow Check-in",
+    "slug": "gymflow-checkin",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "dark",
+    "ios": {
+      "supportsTablet": false,
+      "bundleIdentifier": "com.gymflow.checkin"
+    },
+    "android": {
+      "adaptiveIcon": {
+        "backgroundColor": "#E6F4FE",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "predictiveBackGestureEnabled": false,
+      "package": "com.gymflow.checkin",
+      "intentFilters": [
+        {
+          "action": "VIEW",
+          "category": [
+            "BROWSABLE",
+            "DEFAULT"
+          ],
+          "data": [
+            {
+              "scheme": "gymflow",
+              "host": "tap"
+            }
+          ]
+        }
+      ],
+      "permissions": [
+        "android.permission.NFC"
+      ]
+    },
+    "web": {
+      "favicon": "./assets/favicon.png"
+    },
+    "plugins": [
+      "expo-secure-store",
+      "expo-dev-client",
+      [
+        "react-native-nfc-manager",
+        {
+          "nfcPermission": "GymFlow reads the tag at the gym entrance to check you in."
+        }
+      ],
+      "./plugins/with-nfc-tap",
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "GymFlow uses the camera to scan the check-in QR code at the gym entrance.",
+          "recordAudioAndroid": false
+        }
+      ]
+    ],
+    "scheme": "gymflow",
+    "extra": {
+      "eas": {
+        "projectId": "5fe9d01a-728e-45dd-8377-801e2cb57836"
+      }
+    }
+  }
+}

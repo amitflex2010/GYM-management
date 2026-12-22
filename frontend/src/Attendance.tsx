@@ -20,6 +20,7 @@ interface Visit {
   in_time: string;
   out_time: string | null;
   duration_minutes: number | null;
+  source?: string;
   override_reason: string | null;
   cancel_reason: string | null;
 }
@@ -310,6 +311,8 @@ function VisitRow({ visit: v, act }: { visit: Visit; act?: Act }) {
           {v.member_code}, {v.branch_name}. {day(v.visit_date, { day: "numeric", month: "short" })},{" "}
           {v.in_time}
           {v.out_time && ` to ${v.out_time} (${v.duration_minutes} min)`}
+          {v.source === "nfc" && ". Tapped in with their phone"}
+          {v.source === "qr" && ". Scanned the QR code with their phone"}
           {v.override_reason && `. Admitted: ${v.override_reason}`}
           {v.cancel_reason && `. Cancelled: ${v.cancel_reason}`}
         </small>

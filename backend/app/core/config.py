@@ -29,6 +29,9 @@ class Settings(BaseSettings):
     # Where the web app is served. Used for account links and the cross-site request check.
     frontend_url: str = "http://localhost:5173"
     # Host names the MCP endpoint answers to (guards against DNS rebinding), comma separated.
+    # What is written to a gate tag in front of the code. A custom scheme opens the app on Android;
+    # iPhones need an https link on a domain you own (see docs/mobile-app.md).
+    nfc_tag_link: str = "gymflow://tap"
     mcp_allowed_hosts: str = "localhost:*,127.0.0.1:*"
     # The assistant is off until a key is given. Its questions and the data its tools read
     # are sent to OpenAI.

@@ -62,7 +62,8 @@ their hours and shows trainers their members; assign a trainer on the member's p
 waitlists. **Workouts** holds the exercise library and plans. **AI access** issues tokens for
 AI assistants ([docs/mcp.md](docs/mcp.md)). **Assistant** answers questions in the app once
 `OPENAI_API_KEY` is set in `.env` ([docs/assistant.md](docs/assistant.md)). **Reminders** emails members about expiry, dues and
-classes, scheduled by n8n ([docs/automation.md](docs/automation.md)).
+classes, scheduled by n8n ([docs/automation.md](docs/automation.md)). **Phone app** (`mobile/`) lets members
+check in by tapping an NFC tag at the door ([docs/mobile-app.md](docs/mobile-app.md)).
 
 ## Finding your way around
 

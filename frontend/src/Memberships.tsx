@@ -67,27 +67,60 @@ export function Memberships(props: {
       ? "every branch"
       : ids.map((id) => props.branches.find((b) => b.id === id)?.name ?? "another").join(", ");
 
+  const today = new Date().toLocaleDateString("en-CA");
+
   return (
     <div>
       <h3>Memberships</h3>
       {view.error && <p role="alert">{view.error}</p>}
       {view.data && (
-        <p>
+        <div className={view.data.entitled ? "notice good" : "notice bad"}>
           <strong>{view.data.entitled ? "May train today." : "May not train today."}</strong>{" "}
-          {view.data.reason}
-        </p>
+          <span>{view.data.reason}</span>
+        </div>
       )}
-      <ul>
+      <div className="cards">
         {view.data?.subscriptions.map((s) => (
-          <li key={s.id}>
-            <strong>{s.plan_name}</strong> ({s.status}): {s.start_date} to {s.end_date},{" "}
-            {s.price} {s.currency}
-            {s.days_remaining > 0 && `, ${s.days_remaining} days left`}
-            <div>
-              Valid at {branchNames(s.branch_ids)}
-              {s.benefits.length > 0 && `. Includes ${s.benefits.join(", ")}`}
-              {s.freezes.map((f) => `. Frozen ${f.start_date} to ${f.end_date}`)}
-            </div>
+          <article className="card" key={s.id}>
+            <header>
+              <strong>{s.plan_name}</strong>
+              <Chip tone={STATE[s.status]}>{s.status}</Chip>
+            </header>
+            <p className="range">
+              {s.start_date} <span aria-hidden="true">→</span> {s.end_date}
+            </p>
+            <Meter from={s.start_date} to={s.end_date} today={today} />
+            <dl className="facts">
+              <div>
+                <dt>Price</dt>
+                <dd>
+                  {s.price} {s.currency}
+                </dd>
+              </div>
+              {s.days_remaining > 0 && (
+                <div>
+                  <dt>Left</dt>
+                  <dd>{s.days_remaining} days left</dd>
+                </div>
+              )}
+              <div>
+                <dt>Valid at</dt>
+                <dd>{branchNames(s.branch_ids)}</dd>
+              </div>
+            </dl>
+            {s.benefits.length > 0 && (
+              <p className="chips">
+                <span className="sr-only">Includes {s.benefits.join(", ")}</span>
+                {s.benefits.map((b) => (
+                  <Chip key={b}>{b}</Chip>
+                ))}
+              </p>
+            )}
+            {s.freezes.map((f) => (
+              <p key={f.start_date}>
+                <Chip tone="warn">Frozen</Chip> {f.start_date} to {f.end_date}
+              </p>
+            ))}
             {OPEN.includes(s.status) && (
               <Actions
                 subscription={s}
@@ -107,38 +140,66 @@ export function Memberships(props: {
                 act={(action, body) => act(`/${s.id}/${action}`, body)}
               />
             )}
-          </li>
+          </article>
         ))}
-      </ul>
-      {view.data?.subscriptions.length === 0 && <p>No memberships yet.</p>}
+      </div>
+      {view.data?.subscriptions.length === 0 && <p className="empty">No memberships yet.</p>}
       {sell && (
-        <form onSubmit={add}>
-          <label>
-            Plan{" "}
-            <select name="plan_id" required>
-              {plans.data?.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.name} ({lasts(p)}, {p.price})
-                </option>
-              ))}
-            </select>
-          </label>
-          <label>
-            Starts (empty: today, or after the current one) <input name="start_date" type="date" />
-          </label>
-          {senior && (
+        <div className="card">
+          <header>
+            <strong>{view.data?.subscriptions.length ? "Renew or add" : "Add membership"}</strong>
+          </header>
+          <form className="form-grid" onSubmit={add}>
             <label>
-              Agreed price (empty: plan price){" "}
-              <input name="price" type="number" min="0" step="0.01" />
+              Plan{" "}
+              <select name="plan_id" required>
+                {plans.data?.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.name} ({lasts(p)}, {p.price})
+                  </option>
+                ))}
+              </select>
             </label>
-          )}
-          <button disabled={!plans.data?.length}>
-            {view.data?.subscriptions.length ? "Renew or add" : "Add membership"}
-          </button>
-          {plans.data?.length === 0 && <p>Create a plan in Settings first.</p>}
-        </form>
+            <label>
+              Starts (empty: today, or after the current one){" "}
+              <input name="start_date" type="date" />
+            </label>
+            {senior && (
+              <label>
+                Agreed price (empty: plan price){" "}
+                <input name="price" type="number" min="0" step="0.01" />
+              </label>
+            )}
+            <button className="button primary" disabled={!plans.data?.length}>
+              {view.data?.subscriptions.length ? "Renew or add" : "Add membership"}
+            </button>
+          </form>
+          {plans.data?.length === 0 && <p className="empty">Create a plan in Settings first.</p>}
+        </div>
       )}
       {note}
+    </div>
+  );
+}
+
+const STATE: Record<Subscription["status"], "good" | "warn" | "bad" | undefined> = {
+  active: "good",
+  scheduled: undefined,
+  frozen: "warn",
+  suspended: "bad",
+  expired: undefined,
+  cancelled: undefined,
+  changed: undefined,
+};
+
+/** How far through the membership today is. */
+function Meter(props: { from: string; to: string; today: string }) {
+  const day = (iso: string) => Date.parse(`${iso}T00:00:00Z`);
+  const span = Math.max(day(props.to) - day(props.from), 1);
+  const share = Math.min(Math.max((day(props.today) - day(props.from)) / span, 0), 1);
+  return (
+    <div className="meter" role="img" aria-label={`${Math.round(share * 100)} percent of the membership has passed`}>
+      <span style={{ width: `${share * 100}%` }} />
     </div>
   );
 }

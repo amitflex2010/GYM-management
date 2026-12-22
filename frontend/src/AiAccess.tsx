@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { send } from "./api";
 import { Pages } from "./Billing";
-import { Section, submit, useAction, useResource, Tabs } from "./ui";
+import { Chip, Section, submit, useAction, useResource, Tabs } from "./ui";
 
 interface Token {
   id: string;
@@ -67,17 +67,24 @@ export function AiAccess({ gymId }: { gymId: string }) {
         </p>
         {tokens.error && <p role="alert">{tokens.error}</p>}
         {tokens.data?.length === 0 && <p>No tokens yet.</p>}
-        <ul>
+        <ul className="rows">
           {tokens.data?.map((t) => (
             <li key={t.id}>
-              {t.name} ({t.owner_name}), {t.allow_writes ? "may make changes" : "read only"},{" "}
-              {t.state === "active" ? `expires ${when(t.expires_at)}` : t.state}
-              {t.last_used_at && `, last used ${when(t.last_used_at)}`}{" "}
+              <span className="grow">
+                <strong>{t.name}</strong>
+                <small>
+                  {t.owner_name}
+                  {t.state === "active" && `, expires ${when(t.expires_at)}`}
+                  {t.last_used_at && `, last used ${when(t.last_used_at)}`}
+                </small>
+              </span>
+              <Chip>{t.allow_writes ? "may make changes" : "read only"}</Chip>
+              <Chip tone={t.state === "active" ? "good" : undefined}>{t.state}</Chip>
               {t.state === "active" && <button onClick={() => revoke(t.id)}>Revoke</button>}
             </li>
           ))}
         </ul>
-        <form className="toolbar" onSubmit={create}>
+        <form className="card form-grid" onSubmit={create}>
           <label>
             Name <input name="name" required maxLength={100} placeholder="Front desk assistant" />
           </label>

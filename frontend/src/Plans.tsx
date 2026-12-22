@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { send } from "./api";
-import { Section, submit, useAction, useResource } from "./ui";
+import { Chip, Section, submit, useAction, useResource } from "./ui";
 
 export interface Plan {
   id: string;
@@ -52,31 +52,65 @@ export function Plans({ base, branches }: { base: string; branches: Branch[] }) 
   return (
     <Section title="Membership plans">
       {plans.error && <p role="alert">{plans.error}</p>}
-      <ul>
+      {plans.data?.length === 0 && <p className="empty">No plans yet. Add the first one below.</p>}
+      <div className="cards">
         {plans.data?.map((plan) => (
-          <li key={plan.id}>
-            {plan.name}: {lasts(plan)}, {plan.price}
-            {!plan.is_active && " (not sold)"}{" "}
-            <button onClick={() => setEditing(plan)}>Edit</button>
-            <button
-              onClick={() =>
-                void run(async () => {
-                  await send("PATCH", `${base}/membership-plans/${plan.id}`, {
-                    is_active: !plan.is_active,
-                  });
-                  await plans.reload();
-                })
-              }
-            >
-              {plan.is_active ? "Stop selling" : "Sell again"}
-            </button>
-          </li>
+          <article className="card" key={plan.id}>
+            <header>
+              <strong>{plan.name}</strong>
+              {plan.is_active ? <Chip tone="good">On sale</Chip> : <Chip>Not sold</Chip>}
+            </header>
+            <p className="price">{plan.price}</p>
+            <dl className="facts">
+              <div>
+                <dt>Lasts</dt>
+                <dd>{lasts(plan)}</dd>
+              </div>
+              <div>
+                <dt>Freeze days</dt>
+                <dd>{plan.freeze_days_allowed}</dd>
+              </div>
+              <div>
+                <dt>Valid at</dt>
+                <dd>
+                  {plan.branch_ids.length
+                    ? branches
+                        .filter((b) => plan.branch_ids.includes(b.id))
+                        .map((b) => b.name)
+                        .join(", ")
+                    : "every branch"}
+                </dd>
+              </div>
+            </dl>
+            {plan.benefits.length > 0 && (
+              <p className="chips">
+                {plan.benefits.map((b) => (
+                  <Chip key={b}>{b}</Chip>
+                ))}
+              </p>
+            )}
+            <div className="actions">
+              <button onClick={() => setEditing(plan)}>Edit</button>
+              <button
+                onClick={() =>
+                  void run(async () => {
+                    await send("PATCH", `${base}/membership-plans/${plan.id}`, {
+                      is_active: !plan.is_active,
+                    });
+                    await plans.reload();
+                  })
+                }
+              >
+                {plan.is_active ? "Stop selling" : "Sell again"}
+              </button>
+            </div>
+          </article>
         ))}
-      </ul>
+      </div>
       {/* The key resets the fields when a different plan is picked. */}
-      <form onSubmit={save} key={editing?.id ?? "new"}>
-        <h3>{editing ? `Edit ${editing.name}` : "New plan"}</h3>
-        <p>Changes apply to future sales. Memberships already sold keep their terms.</p>
+      <form className="card form-grid" onSubmit={save} key={editing?.id ?? "new"}>
+        <h3 className="span">{editing ? `Edit ${editing.name}` : "New plan"}</h3>
+        <p className="span">Changes apply to future sales. Memberships already sold keep their terms.</p>
         <label>
           Plan name <input name="name" defaultValue={editing?.name} required maxLength={100} />
         </label>
@@ -123,7 +157,7 @@ export function Plans({ base, branches }: { base: string; branches: Branch[] }) 
           Benefits, one per line{" "}
           <textarea name="benefits" rows={3} defaultValue={editing?.benefits.join("\n")} />
         </label>
-        <div>
+        <div className="span checks">
           Valid at (none ticked means every branch):
           {branches.map((b) => (
             <label key={b.id}>

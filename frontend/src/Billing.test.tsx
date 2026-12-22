@@ -64,7 +64,8 @@ function show(...granted: string[]) {
 test("shows what is due, offers to bill an uninvoiced membership and takes a payment", async () => {
   const posts = show("billing:read", "billing:record");
 
-  expect(await screen.findByText(/Due: 60.00 INR/)).toBeTruthy();
+  const due = (await screen.findByText("Amount due")).parentElement!;
+  expect(due.textContent).toContain("60.00 INR");
   expect(screen.getByText(/Old from 2026-01-01 has no invoice/)).toBeTruthy();
   expect(screen.queryByText(/Monthly from .* has no invoice/)).toBeNull();
   // Corrections are for owners and admins.

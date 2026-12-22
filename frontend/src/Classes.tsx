@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { send } from "./api";
 import { Pages } from "./Billing";
-import { BranchPicker, Section, submit, useAction, useResource, type Can, Tabs } from "./ui";
+import { BranchPicker, Chip, Section, submit, useAction, useResource, type Can, Tabs } from "./ui";
 
 interface Branch {
   id: string;
@@ -116,19 +116,35 @@ export function Classes({ gymId, viewer }: { gymId: string; viewer: ClassViewer 
 }
 
 function SessionLine({ session: s, open }: { session: ClassSession; open: (id: string) => void }) {
+  const share = s.capacity ? Math.min(s.booked / s.capacity, 1) : 0;
   return (
-    <li className="session">
+    <li className="card session">
       <button onClick={() => open(s.id)}>
         {s.starts}–{s.ends} {s.name}
-      </button>{" "}
-      {s.trainer_name}
-      {s.room && `, ${s.room}`}
+      </button>
+      <small>
+        {s.trainer_name}
+        {s.room && `, ${s.room}`}
+      </small>
       {s.status === "cancelled" ? (
-        <em> cancelled: {s.cancel_reason}</em>
+        <p>
+          <Chip tone="bad">Cancelled</Chip> {s.cancel_reason}
+        </p>
       ) : (
-        ` — ${s.booked}/${s.capacity} booked${s.waiting ? `, ${s.waiting} waiting` : ""}`
+        <>
+          <div
+            className="meter"
+            role="img"
+            aria-label={`${s.booked} of ${s.capacity} places booked`}
+          >
+            <span style={{ width: `${share * 100}%` }} />
+          </div>
+          <small>
+            {s.booked}/{s.capacity} booked{s.waiting ? `, ${s.waiting} waiting` : ""}
+          </small>
+        </>
       )}
-      {s.warnings.length > 0 && <strong> ({s.warnings.join(", ")})</strong>}
+      {s.warnings.length > 0 && <Chip tone="warn">{s.warnings.join(", ")}</Chip>}
     </li>
   );
 }
@@ -140,7 +156,7 @@ function ByDay({ sessions, open }: { sessions: ClassSession[]; open: (id: string
       {days.map((day) => (
         <div key={day}>
           <h4>{dayName(day)}</h4>
-          <ul>
+          <ul className="sessions">
             {sessions
               .filter((s) => s.date === day)
               .map((s) => (

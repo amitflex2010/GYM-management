@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { send } from "./api";
 import { Donut } from "./charts";
 import { Months } from "./Dashboard";
-import { Section, submit, useAction, useResource, type Can } from "./ui";
+import { Chip, Section, submit, useAction, useResource, type Can } from "./ui";
 
 interface Invoice {
   id: string;
@@ -147,87 +147,113 @@ export function MemberBilling(props: {
       <h3>Billing</h3>
       {account.error && <p role="alert">{account.error}</p>}
       {data && (
-        <p>
-          <strong>
-            Due: {data.outstanding} {data.currency}
-          </strong>
-          . Credit held: {data.credit} {data.currency}.
-        </p>
+        <dl className="heroes small">
+          <div className={Number(data.outstanding) > 0 ? "stat amber" : "stat emerald"}>
+            <dt>Amount due</dt>
+            <dd>
+              {data.outstanding} {data.currency}
+            </dd>
+          </div>
+          <div className="stat">
+            <dt>Credit held</dt>
+            <dd>
+              {data.credit} {data.currency}
+            </dd>
+          </div>
+        </dl>
       )}
-      <ul>
-        {data?.invoices.map((invoice) => (
-          <InvoiceRow
-            key={invoice.id}
-            invoice={invoice}
-            senior={senior}
-            post={(action, body) => post(`/invoices/${invoice.id}/${action}`, body)}
-          />
-        ))}
-      </ul>
       {record &&
         data &&
         unbilled.map((s) => (
-          <p key={s.id}>
-            {s.plan_name} from {s.start_date} has no invoice.{" "}
+          <div className="notice warn" key={s.id}>
+            <span>
+              {s.plan_name} from {s.start_date} has no invoice.
+            </span>{" "}
             <button onClick={() => post(`/subscriptions/${s.id}/invoice`)}>Create invoice</button>
-          </p>
+          </div>
         ))}
 
       {record && (
-        <form onSubmit={pay}>
-          <h4>Record a payment</h4>
-          <label>
-            Amount <input name="amount" type="number" min="0.01" step="0.01" required />
-          </label>
-          <label>
-            Method{" "}
-            <select name="method_id" required>
-              {active.map((m) => (
-                <option key={m.id} value={m.id}>
-                  {m.label}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label>
-            Reference <input name="reference" maxLength={100} />
-          </label>
-          <label>
-            Received on (empty: today) <input name="received_on" type="date" />
-          </label>
-          <label>
-            For{" "}
-            <select name="invoice_id">
-              <option value="">oldest dues first</option>
-              {data?.invoices
-                .filter((i) => Number(i.due) > 0)
-                .map((i) => (
-                  <option key={i.id} value={i.id}>
-                    {i.code} ({i.due} due)
+        <div className="card">
+          <header>
+            <strong>Record a payment</strong>
+          </header>
+          <form className="form-grid" onSubmit={pay}>
+            <label>
+              Amount <input name="amount" type="number" min="0.01" step="0.01" required />
+            </label>
+            <label>
+              Method{" "}
+              <select name="method_id" required>
+                {active.map((m) => (
+                  <option key={m.id} value={m.id}>
+                    {m.label}
                   </option>
                 ))}
-            </select>
-          </label>
-          <button disabled={active.length === 0}>Record payment</button>
-        </form>
+              </select>
+            </label>
+            <label>
+              Reference <input name="reference" maxLength={100} />
+            </label>
+            <label>
+              Received on (empty: today) <input name="received_on" type="date" />
+            </label>
+            <label>
+              For{" "}
+              <select name="invoice_id">
+                <option value="">oldest dues first</option>
+                {data?.invoices
+                  .filter((i) => Number(i.due) > 0)
+                  .map((i) => (
+                    <option key={i.id} value={i.id}>
+                      {i.code} ({i.due} due)
+                    </option>
+                  ))}
+              </select>
+            </label>
+            <button className="button primary" disabled={active.length === 0}>
+              Record payment
+            </button>
+          </form>
+        </div>
       )}
 
-      <ul>
-        {data?.payments.map((payment) => (
-          <PaymentRow
-            key={payment.id}
-            payment={payment}
-            methods={active}
-            senior={senior}
-            refund={(body) => post(`/payments/${payment.id}/refund`, body)}
-          />
-        ))}
-      </ul>
+      <div className="columns">
+        <div>
+          <h4>Invoices</h4>
+          {data?.invoices.length === 0 && <p className="empty">No invoices yet.</p>}
+          <ul className="rows ledger">
+            {data?.invoices.map((invoice) => (
+              <InvoiceRow
+                key={invoice.id}
+                invoice={invoice}
+                senior={senior}
+                post={(action, body) => post(`/invoices/${invoice.id}/${action}`, body)}
+              />
+            ))}
+          </ul>
+        </div>
+        <div>
+          <h4>Payments</h4>
+          {data?.payments.length === 0 && <p className="empty">No payments yet.</p>}
+          <ul className="rows ledger">
+            {data?.payments.map((payment) => (
+              <PaymentRow
+                key={payment.id}
+                payment={payment}
+                methods={active}
+                senior={senior}
+                refund={(body) => post(`/payments/${payment.id}/refund`, body)}
+              />
+            ))}
+          </ul>
+        </div>
+      </div>
 
       {record && (
-        <details>
+        <details className="card">
           <summary>Add another charge</summary>
-          <form onSubmit={charge}>
+          <form className="form-grid" onSubmit={charge}>
             <label>
               Description <input name="description" required maxLength={200} />
             </label>
@@ -251,6 +277,8 @@ export function MemberBilling(props: {
   );
 }
 
+const INVOICE_TONE = { paid: "good", due: "bad", partially_paid: "warn" } as const;
+
 function InvoiceRow(props: {
   invoice: Invoice;
   senior: boolean;
@@ -262,23 +290,49 @@ function InvoiceRow(props: {
 
   return (
     <li>
-      <details>
-        <summary>
-          {i.code} {i.issued_on}: {i.total} {i.currency} ({words(i.status)}
-          {Number(i.due) > 0 && `, ${i.due} due`})
+      <details className="wide">
+        <summary className="line">
+          <span className="grow">
+            <strong>{i.code}</strong>
+            <small>{i.issued_on}</small>
+          </span>
+          <Chip tone={INVOICE_TONE[i.status as keyof typeof INVOICE_TONE]}>{words(i.status)}</Chip>
+          <span className="amount">
+            {i.total} {i.currency}
+            {Number(i.due) > 0 && <small>{i.due} due</small>}
+          </span>
         </summary>
         <p>
           {i.seller_name}
           {i.seller_tax_id && ` (tax ID ${i.seller_tax_id})`}. Billed to {i.billed_to}.
         </p>
-        <ul>
-          {i.lines.map((line, n) => (
-            <li key={n}>
-              {line.description}: {line.quantity} × {line.unit_price}
-              {Number(line.discount) > 0 && ` less ${line.discount}`} = {line.amount}
-            </li>
-          ))}
-        </ul>
+        {i.lines.length > 0 && (
+          <div className="table-scroll">
+            <table>
+              <thead>
+                <tr>
+                  <th>Item</th>
+                  <th className="amount">Qty</th>
+                  <th className="amount">Price</th>
+                  <th className="amount">Amount</th>
+                </tr>
+              </thead>
+              <tbody>
+                {i.lines.map((line, n) => (
+                  <tr key={n}>
+                    <td>
+                      {line.description}
+                      {Number(line.discount) > 0 && ` (less ${line.discount})`}
+                    </td>
+                    <td className="amount">{line.quantity}</td>
+                    <td className="amount">{line.unit_price}</td>
+                    <td className="amount">{line.amount}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
         <p>
           Subtotal {i.subtotal}. Discount {i.discount_total}.
           {Number(i.tax_rate) > 0 &&
@@ -292,7 +346,7 @@ function InvoiceRow(props: {
         ))}
         {i.void_reason && <p>Void: “{i.void_reason}”</p>}
         {props.senior && i.status !== "void" && i.status !== "credited" && (
-          <p>
+          <div className="form-grid">
             <label>
               Credit amount{" "}
               <input
@@ -307,18 +361,20 @@ function InvoiceRow(props: {
               Why{" "}
               <input value={reason} maxLength={500} onChange={(e) => setReason(e.target.value)} />
             </label>
-            <button
-              disabled={!amount || !reason}
-              onClick={() => props.post("credit", { amount, reason })}
-            >
-              Issue credit note
-            </button>
-            {i.credit_notes.length === 0 && (
-              <button disabled={!reason} onClick={() => props.post("void", { reason })}>
-                Void invoice
+            <span className="actions">
+              <button
+                disabled={!amount || !reason}
+                onClick={() => props.post("credit", { amount, reason })}
+              >
+                Issue credit note
               </button>
-            )}
-          </p>
+              {i.credit_notes.length === 0 && (
+                <button disabled={!reason} onClick={() => props.post("void", { reason })}>
+                  Void invoice
+                </button>
+              )}
+            </span>
+          </div>
         )}
       </details>
     </li>
@@ -339,49 +395,61 @@ function PaymentRow(props: {
 
   return (
     <li>
-      {p.code} {p.received_on}: {p.amount} {p.currency} by {p.method_label}
-      {p.reference && ` (ref. ${p.reference})`}
-      {Number(p.unused) > 0 && `, ${p.unused} unused`}
+      <span className="grow">
+        <strong>{p.code}</strong>
+        <small>
+          {p.received_on}
+          {p.reference && `, ref. ${p.reference}`}
+          {Number(p.unused) > 0 && `, ${p.unused} unused`}
+        </small>
+      </span>
+      <Chip>{p.method_label}</Chip>
+      <span className="amount">
+        {p.amount} {p.currency}
+      </span>
       {p.refunds.map((r, n) => (
-        <div key={n}>
-          Refunded {r.amount} on {r.refunded_on} by {r.method_label} — “{r.reason}”
-        </div>
+        <p className="wide" key={n}>
+          <Chip tone="warn">Refunded</Chip> {r.amount} on {r.refunded_on} by {r.method_label} — “
+          {r.reason}”
+        </p>
       ))}
       {props.senior && refundable > 0 && (
-        <details>
+        <details className="wide">
           <summary>Refund</summary>
-          <label>
-            Refund amount{" "}
-            <input
-              type="number"
-              min="0.01"
-              max={refundable}
-              step="0.01"
-              value={amount}
-              onChange={(e) => setAmount(e.target.value)}
-            />
-          </label>
-          <label>
-            Paid back by{" "}
-            <select value={method} onChange={(e) => setMethod(e.target.value)}>
-              <option value="">choose</option>
-              {props.methods.map((m) => (
-                <option key={m.id} value={m.id}>
-                  {m.label}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label>
-            Refund reason{" "}
-            <input value={reason} maxLength={500} onChange={(e) => setReason(e.target.value)} />
-          </label>
-          <button
-            disabled={!amount || !reason || !method}
-            onClick={() => props.refund({ amount, method_id: method, reason })}
-          >
-            Record refund
-          </button>
+          <div className="form-grid">
+            <label>
+              Refund amount{" "}
+              <input
+                type="number"
+                min="0.01"
+                max={refundable}
+                step="0.01"
+                value={amount}
+                onChange={(e) => setAmount(e.target.value)}
+              />
+            </label>
+            <label>
+              Paid back by{" "}
+              <select value={method} onChange={(e) => setMethod(e.target.value)}>
+                <option value="">choose</option>
+                {props.methods.map((m) => (
+                  <option key={m.id} value={m.id}>
+                    {m.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label>
+              Refund reason{" "}
+              <input value={reason} maxLength={500} onChange={(e) => setReason(e.target.value)} />
+            </label>
+            <button
+              disabled={!amount || !reason || !method}
+              onClick={() => props.refund({ amount, method_id: method, reason })}
+            >
+              Record refund
+            </button>
+          </div>
         </details>
       )}
     </li>

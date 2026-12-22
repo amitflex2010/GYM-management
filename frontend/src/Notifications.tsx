@@ -78,66 +78,79 @@ export function Notifications({ gymId }: { gymId: string }) {
           )}
           <p>Sent between 09:00 and 20:00, only to members with an email address.</p>
           <form onSubmit={save}>
-            <p>
-              <label>
-                <input
-                  type="checkbox"
-                  name="membership_expiry"
-                  defaultChecked={current.membership_expiry}
-                />{" "}
-                Membership ending
-              </label>{" "}
-              <label>
-                days before (e.g. 7, 1){" "}
-                <input
-                  name="expiry_days"
-                  defaultValue={current.expiry_days.join(", ")}
-                  pattern="\s*\d{1,2}(\s*,\s*\d{1,2}){0,3}\s*"
-                  required
-                />
-              </label>
-            </p>
-            <p>
-              <label>
-                <input type="checkbox" name="payment_due" defaultChecked={current.payment_due} />{" "}
-                Payment due
-              </label>{" "}
-              <label>
-                after days unpaid{" "}
-                <input
-                  type="number"
-                  name="payment_grace_days"
-                  min={0}
-                  max={90}
-                  defaultValue={current.payment_grace_days}
-                  required
-                />
-              </label>{" "}
-              <label>
-                then every (days){" "}
-                <input
-                  type="number"
-                  name="payment_repeat_days"
-                  min={1}
-                  max={90}
-                  defaultValue={current.payment_repeat_days}
-                  required
-                />
-              </label>
-            </p>
-            <p>
-              <label>
-                <input
-                  type="checkbox"
-                  name="class_updates"
-                  defaultChecked={current.class_updates}
-                />{" "}
-                Classes: the day before, a place from the waitlist, and cancellations
-              </label>
-            </p>
-            <button>Save reminders</button>
+            <div className="cards">
+              <div className="card">
+                <header>
+                  <label>
+                    <input
+                      type="checkbox"
+                      name="membership_expiry"
+                      defaultChecked={current.membership_expiry}
+                    />{" "}
+                    Membership ending
+                  </label>
+                </header>
+                <p>Remind members before their membership runs out.</p>
+                <label>
+                  days before (e.g. 7, 1){" "}
+                  <input
+                    name="expiry_days"
+                    defaultValue={current.expiry_days.join(", ")}
+                    pattern="\s*\d{1,2}(\s*,\s*\d{1,2}){0,3}\s*"
+                    required
+                  />
+                </label>
+              </div>
+              <div className="card">
+                <header>
+                  <label>
+                    <input type="checkbox" name="payment_due" defaultChecked={current.payment_due} />{" "}
+                    Payment due
+                  </label>
+                </header>
+                <p>Remind members who have not paid an invoice.</p>
+                <div className="form-grid">
+                  <label>
+                    after days unpaid{" "}
+                    <input
+                      type="number"
+                      name="payment_grace_days"
+                      min={0}
+                      max={90}
+                      defaultValue={current.payment_grace_days}
+                      required
+                    />
+                  </label>
+                  <label>
+                    then every (days){" "}
+                    <input
+                      type="number"
+                      name="payment_repeat_days"
+                      min={1}
+                      max={90}
+                      defaultValue={current.payment_repeat_days}
+                      required
+                    />
+                  </label>
+                </div>
+              </div>
+              <div className="card">
+                <header>
+                  <label>
+                    <input
+                      type="checkbox"
+                      name="class_updates"
+                      defaultChecked={current.class_updates}
+                    />{" "}
+                    Class updates
+                  </label>
+                </header>
+                <p>The day before, a place from the waitlist, and cancellations.</p>
+              </div>
+            </div>
+            <button className="button primary">Save reminders</button>
           </form>
-          <ul>
+          <ul className="rows">
             {KINDS.map(([kind, label]) => (
               <li key={kind}>
                 {label}: scheduler{" "}

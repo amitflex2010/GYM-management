@@ -28,6 +28,8 @@ function fakeApi(onPost?: (body: Record<string, unknown>) => Response) {
     if (path.includes("/members?")) return json({ data: [asha], meta: { total: 45 } });
     if (path.endsWith("/members/m1")) return json({ data: asha });
     if (path.endsWith("/history")) return json({ data: [], meta: { total: 0 } });
+    if (path.endsWith("/trainer"))
+      return json({ data: { current: null, current_available: false, history: [] } });
     return json({ data: [] });
   });
   vi.stubGlobal("fetch", fetch);
